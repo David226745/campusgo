@@ -1,0 +1,830 @@
+{
+  "stores": [
+    {
+      "id": "cafeteria",
+      "name": "Cafeteria",
+      "category": "Food",
+      "icon": "restaurant",
+      "color": "#E07A3F",
+      "description": "Fresh sandwiches, salads and Lebanese classics.",
+      "prepTime": 15,
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "open": "07:30",
+      "close": "16:00",
+      "cover": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=70&auto=format&fit=crop"
+    },
+    {
+      "id": "coffee",
+      "name": "Coffee Corner",
+      "category": "Drinks",
+      "icon": "cafe",
+      "color": "#8B5E3C",
+      "description": "Coffee, tea, fresh juices and pastries.",
+      "prepTime": 7,
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "open": "07:00",
+      "close": "17:30",
+      "cover": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&q=70&auto=format&fit=crop"
+    },
+    {
+      "id": "bookstore",
+      "name": "Bookstore & Stationery",
+      "category": "Stationery",
+      "icon": "book",
+      "color": "#2E7D6B",
+      "description": "Notebooks, pens, calculators and study supplies.",
+      "prepTime": 10,
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "open": "08:00",
+      "close": "16:00",
+      "cover": "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=800&q=70&auto=format&fit=crop"
+    },
+    {
+      "id": "printing",
+      "name": "Printing Office",
+      "category": "Printing",
+      "icon": "print",
+      "color": "#4A5BC4",
+      "description": "Print, scan, laminate and bind your documents.",
+      "prepTime": 20,
+      "openDays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "open": "08:00",
+      "close": "16:30",
+      "cover": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop"
+    }
+  ],
+  "products": [
+    {
+      "id": "p1",
+      "storeId": "cafeteria",
+      "category": "Sandwiches",
+      "name": "Chicken Sub",
+      "emoji": "🥖",
+      "price": 4.5,
+      "inStock": true,
+      "description": "Grilled chicken, garlic sauce, pickles and fries.",
+      "options": [
+        {
+          "name": "Size",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Regular",
+              "price": 0
+            },
+            {
+              "label": "Large",
+              "price": 1.5
+            }
+          ]
+        },
+        {
+          "name": "Extras",
+          "multiple": true,
+          "choices": [
+            {
+              "label": "Cheese",
+              "price": 0.5
+            },
+            {
+              "label": "Extra garlic",
+              "price": 0.25
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=800&q=70&auto=format&fit=crop",
+      "stock": 5
+    },
+    {
+      "id": "p2",
+      "storeId": "cafeteria",
+      "category": "Sandwiches",
+      "name": "Halloumi Sandwich",
+      "emoji": "🧀",
+      "price": 3.75,
+      "inStock": true,
+      "description": "Grilled halloumi, tomato, mint and olives.",
+      "options": [
+        {
+          "name": "Bread",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Pita",
+              "price": 0
+            },
+            {
+              "label": "Baguette",
+              "price": 0.5
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p3",
+      "storeId": "cafeteria",
+      "category": "Sandwiches",
+      "name": "Tuna Sandwich",
+      "emoji": "🥪",
+      "price": 3.5,
+      "inStock": true,
+      "description": "Tuna, corn, lettuce and light mayo.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1553909489-cd47e0907980?w=800&q=70&auto=format&fit=crop",
+      "stock": 19
+    },
+    {
+      "id": "p4",
+      "storeId": "cafeteria",
+      "category": "Sandwiches",
+      "name": "Turkey & Cheese",
+      "emoji": "🥪",
+      "price": 3.25,
+      "inStock": false,
+      "description": "Smoked turkey, cheddar and lettuce.",
+      "options": [],
+      "image": "",
+      "stock": 0
+    },
+    {
+      "id": "p5",
+      "storeId": "cafeteria",
+      "category": "Salads",
+      "name": "Caesar Salad",
+      "emoji": "🥗",
+      "price": 4,
+      "inStock": true,
+      "description": "Romaine, croutons, parmesan and Caesar dressing.",
+      "options": [
+        {
+          "name": "Extras",
+          "multiple": true,
+          "choices": [
+            {
+              "label": "Grilled chicken",
+              "price": 1.5
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1550304943-4f24f54ddde9?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p6",
+      "storeId": "cafeteria",
+      "category": "Salads",
+      "name": "Fattoush",
+      "emoji": "🥬",
+      "price": 3,
+      "inStock": true,
+      "description": "Mixed greens, crispy bread and pomegranate molasses.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=800&q=70&auto=format&fit=crop",
+      "stock": 19
+    },
+    {
+      "id": "p7",
+      "storeId": "cafeteria",
+      "category": "Bakery",
+      "name": "Manakish Zaatar",
+      "emoji": "🫓",
+      "price": 1.5,
+      "inStock": true,
+      "description": "Freshly baked thyme flatbread.",
+      "options": [
+        {
+          "name": "Extras",
+          "multiple": true,
+          "choices": [
+            {
+              "label": "Vegetables",
+              "price": 0.25
+            },
+            {
+              "label": "Labneh",
+              "price": 0.5
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=800&q=70&auto=format&fit=crop",
+      "stock": 5
+    },
+    {
+      "id": "p8",
+      "storeId": "cafeteria",
+      "category": "Bakery",
+      "name": "Cheese Croissant",
+      "emoji": "🥐",
+      "price": 1.75,
+      "inStock": true,
+      "description": "Buttery croissant filled with akkawi cheese.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p9",
+      "storeId": "cafeteria",
+      "category": "Snacks",
+      "name": "Potato Chips",
+      "emoji": "🍟",
+      "price": 0.75,
+      "inStock": false,
+      "description": "Salted potato chips, 45g.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=800&q=70&auto=format&fit=crop",
+      "stock": 0
+    },
+    {
+      "id": "p10",
+      "storeId": "coffee",
+      "category": "Hot Drinks",
+      "name": "Espresso",
+      "emoji": "☕",
+      "price": 1.25,
+      "inStock": true,
+      "description": "Single shot of our house blend.",
+      "options": [
+        {
+          "name": "Size",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Single",
+              "price": 0
+            },
+            {
+              "label": "Double",
+              "price": 0.75
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?w=800&q=70&auto=format&fit=crop",
+      "stock": 5
+    },
+    {
+      "id": "p11",
+      "storeId": "coffee",
+      "category": "Hot Drinks",
+      "name": "Cappuccino",
+      "emoji": "☕",
+      "price": 2.25,
+      "inStock": true,
+      "description": "Espresso with steamed milk and foam.",
+      "options": [
+        {
+          "name": "Size",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Small",
+              "price": 0
+            },
+            {
+              "label": "Medium",
+              "price": 0.5
+            },
+            {
+              "label": "Large",
+              "price": 1
+            }
+          ]
+        },
+        {
+          "name": "Extras",
+          "multiple": true,
+          "choices": [
+            {
+              "label": "Extra shot",
+              "price": 0.5
+            },
+            {
+              "label": "Vanilla syrup",
+              "price": 0.25
+            },
+            {
+              "label": "Oat milk",
+              "price": 0.5
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p12",
+      "storeId": "coffee",
+      "category": "Hot Drinks",
+      "name": "Café Latte",
+      "emoji": "🥛",
+      "price": 2.5,
+      "inStock": true,
+      "description": "Smooth espresso with lots of steamed milk.",
+      "options": [
+        {
+          "name": "Size",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Small",
+              "price": 0
+            },
+            {
+              "label": "Medium",
+              "price": 0.5
+            },
+            {
+              "label": "Large",
+              "price": 1
+            }
+          ]
+        },
+        {
+          "name": "Extras",
+          "multiple": true,
+          "choices": [
+            {
+              "label": "Caramel syrup",
+              "price": 0.25
+            },
+            {
+              "label": "Oat milk",
+              "price": 0.5
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=70&auto=format&fit=crop",
+      "stock": 19
+    },
+    {
+      "id": "p13",
+      "storeId": "coffee",
+      "category": "Hot Drinks",
+      "name": "Tea",
+      "emoji": "🍵",
+      "price": 1,
+      "inStock": true,
+      "description": "Black, green or mint tea.",
+      "options": [
+        {
+          "name": "Type",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Black",
+              "price": 0
+            },
+            {
+              "label": "Green",
+              "price": 0
+            },
+            {
+              "label": "Mint",
+              "price": 0
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&q=70&auto=format&fit=crop",
+      "stock": 5
+    },
+    {
+      "id": "p14",
+      "storeId": "coffee",
+      "category": "Hot Drinks",
+      "name": "Hot Chocolate",
+      "emoji": "🍫",
+      "price": 2,
+      "inStock": true,
+      "description": "Rich cocoa with steamed milk.",
+      "options": [
+        {
+          "name": "Extras",
+          "multiple": true,
+          "choices": [
+            {
+              "label": "Whipped cream",
+              "price": 0.5
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p15",
+      "storeId": "coffee",
+      "category": "Cold Drinks",
+      "name": "Iced Latte",
+      "emoji": "🧊",
+      "price": 2.75,
+      "inStock": true,
+      "description": "Espresso over ice with cold milk.",
+      "options": [
+        {
+          "name": "Size",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Medium",
+              "price": 0
+            },
+            {
+              "label": "Large",
+              "price": 0.75
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=800&q=70&auto=format&fit=crop",
+      "stock": 19
+    },
+    {
+      "id": "p16",
+      "storeId": "coffee",
+      "category": "Cold Drinks",
+      "name": "Fresh Orange Juice",
+      "emoji": "🍊",
+      "price": 2.5,
+      "inStock": true,
+      "description": "Freshly squeezed oranges.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1613478223719-2ab802602423?w=800&q=70&auto=format&fit=crop",
+      "stock": 5
+    },
+    {
+      "id": "p17",
+      "storeId": "coffee",
+      "category": "Cold Drinks",
+      "name": "Water Bottle",
+      "emoji": "💧",
+      "price": 0.5,
+      "inStock": true,
+      "description": "500 ml mineral water.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p18",
+      "storeId": "coffee",
+      "category": "Pastries",
+      "name": "Blueberry Muffin",
+      "emoji": "🧁",
+      "price": 1.75,
+      "inStock": true,
+      "description": "Soft muffin with blueberries.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1607958996333-41aef7caefaa?w=800&q=70&auto=format&fit=crop",
+      "stock": 19
+    },
+    {
+      "id": "p19",
+      "storeId": "coffee",
+      "category": "Pastries",
+      "name": "Chocolate Cookie",
+      "emoji": "🍪",
+      "price": 1,
+      "inStock": false,
+      "description": "Chewy cookie with dark chocolate chunks.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=800&q=70&auto=format&fit=crop",
+      "stock": 0
+    },
+    {
+      "id": "p20",
+      "storeId": "bookstore",
+      "category": "Notebooks",
+      "name": "A4 Notebook (100 pages)",
+      "emoji": "📓",
+      "price": 2.5,
+      "inStock": true,
+      "description": "Lined A4 notebook, 100 pages.",
+      "options": [
+        {
+          "name": "Ruling",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Lined",
+              "price": 0
+            },
+            {
+              "label": "Squared",
+              "price": 0
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p21",
+      "storeId": "bookstore",
+      "category": "Notebooks",
+      "name": "Spiral Notebook (200 pages)",
+      "emoji": "📒",
+      "price": 4,
+      "inStock": true,
+      "description": "5-subject spiral notebook with dividers.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=800&q=70&auto=format&fit=crop",
+      "stock": 19
+    },
+    {
+      "id": "p22",
+      "storeId": "bookstore",
+      "category": "Notebooks",
+      "name": "Sticky Notes",
+      "emoji": "🗒️",
+      "price": 1.25,
+      "inStock": true,
+      "description": "Pack of 100 colored sticky notes.",
+      "options": [],
+      "image": "",
+      "stock": 5
+    },
+    {
+      "id": "p23",
+      "storeId": "bookstore",
+      "category": "Writing",
+      "name": "Blue Pens (pack of 5)",
+      "emoji": "🖊️",
+      "price": 1.5,
+      "inStock": true,
+      "description": "Smooth ballpoint pens.",
+      "options": [
+        {
+          "name": "Color",
+          "multiple": false,
+          "choices": [
+            {
+              "label": "Blue",
+              "price": 0
+            },
+            {
+              "label": "Black",
+              "price": 0
+            },
+            {
+              "label": "Mixed",
+              "price": 0.25
+            }
+          ]
+        }
+      ],
+      "image": "https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p24",
+      "storeId": "bookstore",
+      "category": "Writing",
+      "name": "HB Pencils (pack of 3)",
+      "emoji": "✏️",
+      "price": 0.75,
+      "inStock": true,
+      "description": "Graphite pencils with erasers.",
+      "options": [],
+      "image": "",
+      "stock": 19
+    },
+    {
+      "id": "p25",
+      "storeId": "bookstore",
+      "category": "Writing",
+      "name": "Highlighter Set",
+      "emoji": "🖍️",
+      "price": 2,
+      "inStock": true,
+      "description": "4 fluorescent highlighters.",
+      "options": [],
+      "image": "",
+      "stock": 5
+    },
+    {
+      "id": "p26",
+      "storeId": "bookstore",
+      "category": "Accessories",
+      "name": "Scientific Calculator",
+      "emoji": "🧮",
+      "price": 18,
+      "inStock": false,
+      "description": "240-function scientific calculator, exam approved.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1564939558297-fc396f18e5c7?w=800&q=70&auto=format&fit=crop",
+      "stock": 0
+    },
+    {
+      "id": "p27",
+      "storeId": "bookstore",
+      "category": "Accessories",
+      "name": "USB Flash Drive 32GB",
+      "emoji": "💾",
+      "price": 6.5,
+      "inStock": true,
+      "description": "USB 3.0 flash drive.",
+      "options": [],
+      "image": "",
+      "stock": 19
+    },
+    {
+      "id": "p28",
+      "storeId": "bookstore",
+      "category": "Accessories",
+      "name": "30 cm Ruler",
+      "emoji": "📏",
+      "price": 0.75,
+      "inStock": true,
+      "description": "Transparent plastic ruler.",
+      "options": [],
+      "image": "",
+      "stock": 5
+    },
+    {
+      "id": "p29",
+      "storeId": "printing",
+      "category": "Services",
+      "name": "Scan to PDF (10 pages)",
+      "emoji": "📠",
+      "price": 1,
+      "inStock": true,
+      "description": "We scan your papers and email you the PDF.",
+      "options": [],
+      "image": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop",
+      "stock": 12
+    },
+    {
+      "id": "p30",
+      "storeId": "printing",
+      "category": "Services",
+      "name": "A4 Lamination",
+      "emoji": "🪪",
+      "price": 1,
+      "inStock": true,
+      "description": "Lamination of one A4 sheet.",
+      "options": [],
+      "image": "",
+      "stock": 19
+    },
+    {
+      "id": "p31",
+      "storeId": "printing",
+      "category": "Supplies",
+      "name": "Clear Plastic Folder",
+      "emoji": "📁",
+      "price": 0.5,
+      "inStock": true,
+      "description": "A4 plastic sleeve folder.",
+      "options": [],
+      "image": "",
+      "stock": 5
+    }
+  ],
+  "buildings": [
+    {
+      "id": "A",
+      "name": "Building A",
+      "description": "Administration & Main Hall"
+    },
+    {
+      "id": "B",
+      "name": "Building B",
+      "description": "Engineering"
+    },
+    {
+      "id": "C",
+      "name": "Building C",
+      "description": "Business & Economics"
+    },
+    {
+      "id": "D",
+      "name": "Building D",
+      "description": "Library"
+    },
+    {
+      "id": "E",
+      "name": "Building E",
+      "description": "Health Sciences"
+    },
+    {
+      "id": "F",
+      "name": "Building F",
+      "description": "Arts & Music"
+    }
+  ],
+  "deliverySlots": [
+    {
+      "id": "s1",
+      "start": "08:15",
+      "end": "08:30"
+    },
+    {
+      "id": "s2",
+      "start": "09:45",
+      "end": "10:00"
+    },
+    {
+      "id": "s3",
+      "start": "11:15",
+      "end": "11:30"
+    },
+    {
+      "id": "s4",
+      "start": "12:45",
+      "end": "13:30"
+    },
+    {
+      "id": "s5",
+      "start": "14:15",
+      "end": "14:30"
+    },
+    {
+      "id": "s6",
+      "start": "15:45",
+      "end": "16:00"
+    }
+  ],
+  "printPrices": {
+    "bw": 0.05,
+    "color": 0.25,
+    "binding": {
+      "none": 0,
+      "staple": 0.1,
+      "spiral": 1.5
+    },
+    "maxPages": 200
+  },
+  "faculties": [
+    "Engineering",
+    "Business",
+    "Public Health",
+    "Music & Musicology",
+    "Education",
+    "Arts & Communication",
+    "Staff"
+  ],
+  "couriers": [
+    "Karim H.",
+    "Maya S.",
+    "Elie R.",
+    "Rita K.",
+    "Joseph A."
+  ],
+  "demoUser": {
+    "fullName": "Demo Student",
+    "email": "demo@ua.edu.lb",
+    "password": "campus123",
+    "studentId": "20231234",
+    "faculty": "Engineering",
+    "phone": "71123456",
+    "role": "student"
+  },
+  "adminUser": {
+    "fullName": "Campus Admin",
+    "email": "admin@ua.edu.lb",
+    "password": "admin1234",
+    "studentId": "10000001",
+    "faculty": "Staff",
+    "phone": "71000001",
+    "role": "admin"
+  },
+  "heroImage": "https://images.unsplash.com/photo-1562774053-701939374585?w=800&q=70&auto=format&fit=crop"
+}

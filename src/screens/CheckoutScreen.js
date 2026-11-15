@@ -1,0 +1,274 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import KeyboardScroll from '../components/KeyboardScroll';
+import { Ionicons } from '@expo/vector-icons';
+import { cartStockProblems, useCatalog } from '../context/CatalogContext';
+import { useApp } from '../context/AppContext';
+import { AppButton, Card, Chip, FormInput, Row } from '../components/UI';
+import { getSlotState, isStoreOpen, slotLabel } from '../utils/time';
+import { deliveryFeeFor, MIN_ORDER, money } from '../utils/helpers';
+import { useDialog } from '../context/DialogContext';
+import { radius, spacing } from '../theme';
+import { useStyles, useTheme } from '../context/ThemeContext';
+
+export default function CheckoutScreen({ navigation }) {
+  const showDialog = useDialog();
+  const styles = useStyles(makeStyles);
+  const catalog = useCatalog();
+  const { cart, cartSubtotal, wallet, locations, placeOrder } = useApp();
+  const store = catalog.getStore(cart.storeId);
+
+  const [buildingId, setBuildingId] = useState(null);
+  const [room, setRoom] = useState('');
+  const [slotId, setSlotId] = useState(null);
+  const [payment, setPayment] = useState('wallet');
+  const [errors, setErrors] = useState({});
+
+  if (!store) return null;
+
+  const fee = deliveryFeeFor(cartSubtotal);
+  const total = +(cartSubtotal + fee).toFixed(2);
+  const building = catalog.buildings.find((b) => b.id === buildingId);
+  const slot = catalog.deliverySlots.find((s) => s.id === slotId);
+  const buildingName = (id) => catalog.buildings.find((b) => b.id === id)?.name;
+
+  const applySaved = (loc) => {
+    setBuildingId(loc.buildingId);
+    setRoom(loc.room);
+  };
+
+  const validate = () => {
+    const e = {};
+    if (!building) e.building = 'Choose a building.';
+    if (!room.trim()) e.room = 'Room number is required.';
+    else if (!/^[A-Za-z0-9-]{1,6}$/.test(room.trim())) e.room = 'Use a valid room number (e.g. 204 or B12).';
+    if (!slot) e.slot = 'Choose a delivery time.';
+    else if (getSlotState(slot, store).disabled) e.slot = 'This slot is no longer available. Choose another one.';
+    if (payment === 'wallet' && wallet.balance < total)
+      e.payment = `Insufficient wallet balance (${money(wallet.balance)}). Top up your wallet or pay cash on delivery.`;
+    if (cartSubtotal < MIN_ORDER) e.form = `Minimum order is ${money(MIN_ORDER)}.`;
+    if (!isStoreOpen(store)) e.form = `${store.name} is closed.`;
+    // Last check of the quantities: the stock may have changed since the items were added
+    const short = cartStockProblems(cart, catalog.products);
+    if (short.length) e.form = `Not enough in stock: ${short.map((p) => `${p.name} (${p.available} available)`).join(', ')}. Go back to your cart to fix it.`;
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const onPlace = () => {
+    if (!validate()) return;
+    showDialog(
+      'Confirm order',
+      `${store.name}\nDeliver to ${building.name}, Room ${room.trim()}\nTime: ${slotLabel(slot)}\nPayment: ${
+        payment === 'wallet' ? 'Campus Wallet' : 'Cash on delivery'
+      }\nTotal: ${money(total)}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Place order',
+          onPress: () => {
+            const order = placeOrder({
+              store,
+              building: building.name,
+              room: room.trim(),
+              slot: slotLabel(slot),
+              payment,
+              subtotal: cartSubtotal,
+              fee,
+              total,
+            });
+            navigation.popToTop();
+            navigation.navigate('OrderTracking', { orderId: order.id });
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <KeyboardScroll style={styles.screen} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
+      {/* 1. Where */}
+      <Card>
+        <StepTitle number="1" title="Where?" icon="location" />
+        {locations.length ? (
+          <>
+            <Text style={styles.small}>Saved locations</Text>
+            <View style={styles.chips}>
+              {locations.map((l) => (
+                <Chip
+                  key={l.id}
+                  label={l.label}
+                  icon="bookmark"
+                  sublabel={`${buildingName(l.buildingId)}, Room ${l.room}`}
+                  selected={buildingId === l.buildingId && room === l.room}
+                  onPress={() => applySaved(l)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+        <Text style={styles.small}>Building</Text>
+        {/* Grid of tiles: 48% wide each, wrapping onto several rows */}
+        <View style={styles.grid}>
+          {catalog.buildings.map((b) => {
+            const selected = buildingId === b.id;
+            return (
+              <TouchableOpacity key={b.id} style={[styles.tile, selected && styles.tileSelected]} activeOpacity={0.75} onPress={() => setBuildingId(b.id)}>
+                <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text>
+                <Text style={[styles.tileName, selected && styles.onSelected]} numberOfLines={1}>
+                  {b.name}
+                </Text>
+                <Text style={[styles.tileDesc, selected && styles.onSelected]} numberOfLines={1}>
+                  {b.description}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
+        <FormInput
+          label="Room number"
+          icon="enter-outline"
+          placeholder="e.g. 204"
+          value={room}
+          onChangeText={setRoom}
+          error={errors.room}
+          autoCapitalize="characters"
+          style={{ marginTop: spacing.md, marginBottom: 0 }}
+        />
+      </Card>
+
+      {/* 2. When */}
+      <Card style={styles.block}>
+        <StepTitle number="2" title="When?" icon="time" />
+        <Text style={styles.small}>
+          Class-break slots · {store.name} needs ~{store.prepTime} min
+        </Text>
+        <View style={styles.chips}>
+          {catalog.deliverySlots.map((s) => {
+            const st = getSlotState(s, store);
+            return (
+              <Chip
+                key={s.id}
+                label={slotLabel(s)}
+                sublabel={st.disabled ? st.reason : 'Available'}
+                disabled={st.disabled}
+                selected={slotId === s.id}
+                onPress={() => setSlotId(s.id)}
+              />
+            );
+          })}
+        </View>
+        {errors.slot ? <Text style={styles.error}>{errors.slot}</Text> : null}
+      </Card>
+
+      {/* 3. Payment */}
+      <Card style={styles.block}>
+        <StepTitle number="3" title="Payment" icon="card" />
+        <PayOption
+          icon="wallet"
+          title="Campus Wallet"
+          subtitle={`Balance: ${money(wallet.balance)}`}
+          selected={payment === 'wallet'}
+          onPress={() => setPayment('wallet')}
+        />
+        <PayOption
+          icon="cash"
+          title="Cash on delivery"
+          subtitle="Pay the courier when you receive your order"
+          selected={payment === 'cash'}
+          onPress={() => setPayment('cash')}
+        />
+        {errors.payment ? <Text style={styles.error}>{errors.payment}</Text> : null}
+      </Card>
+
+      {/* Summary */}
+      <View style={styles.summary}>
+        <Text style={styles.summaryTitle}>Order summary</Text>
+        <Row label={store.name} value={`${cart.items.reduce((s, i) => s + i.qty, 0)} item(s)`} />
+        <Row label="Subtotal" value={money(cartSubtotal)} />
+        <Row label="Delivery fee" value={fee === 0 ? 'Free' : money(fee)} />
+        <View style={styles.divider} />
+        <Row label="Total" value={money(total)} bold />
+      </View>
+      {errors.form ? <Text style={[styles.error, { marginTop: spacing.sm }]}>{errors.form}</Text> : null}
+
+      <AppButton title={`Place order · ${money(total)}`} icon="checkmark-circle" onPress={onPlace} style={{ marginTop: spacing.lg }} />
+    </KeyboardScroll>
+  );
+}
+
+function StepTitle({ number, title, icon }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.stepRow}>
+      <View style={styles.stepNumber}>
+        <Text style={styles.stepNumberText}>{number}</Text>
+      </View>
+      <Text style={styles.stepTitle}>{title}</Text>
+      <Ionicons name={icon} size={20} color={colors.text} />
+    </View>
+  );
+}
+
+function PayOption({ icon, title, subtitle, selected, onPress }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75} style={[styles.pay, selected && styles.paySelected]}>
+      <View style={[styles.payIcon, selected && { backgroundColor: colors.primary }]}>
+        <Ionicons name={icon} size={20} color={selected ? colors.onPrimary : colors.muted} />
+      </View>
+      <View style={{ flex: 1, marginLeft: spacing.md }}>
+        <Text style={styles.payTitle}>{title}</Text>
+        <Text style={styles.paySub}>{subtitle}</Text>
+      </View>
+      <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected ? colors.text : colors.border} />
+    </TouchableOpacity>
+  );
+}
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    screen: { backgroundColor: colors.bg },
+    block: { marginTop: spacing.lg },
+    stepRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+    stepNumber: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
+    stepNumberText: { color: colors.bg, fontWeight: '900', fontSize: 14 },
+    stepTitle: { flex: 1, fontSize: 19, fontWeight: '800', color: colors.text, marginLeft: spacing.md },
+    small: { fontSize: 13, color: colors.muted, marginBottom: 8, fontWeight: '600' },
+    chips: { flexDirection: 'row', flexWrap: 'wrap' },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
+    tile: { width: '48%', backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
+    tileSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    tileLetter: { fontSize: 22, fontWeight: '900', color: colors.text },
+    tileName: { fontSize: 14, fontWeight: '800', color: colors.text, marginTop: 2 },
+    tileDesc: { fontSize: 11, color: colors.muted, marginTop: 1 },
+    onSelected: { color: colors.onPrimary },
+    error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm, fontWeight: '600' },
+    pay: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    paySelected: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+    payIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+    payTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+    paySub: { fontSize: 12, color: colors.muted, marginTop: 1 },
+    summary: {
+      marginTop: spacing.lg,
+      borderRadius: radius.lg,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
+      padding: spacing.lg,
+    },
+    summaryTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: spacing.sm },
+    divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.sm },
+  });

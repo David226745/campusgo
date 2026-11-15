@@ -1,0 +1,84 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import KeyboardScroll from '../components/KeyboardScroll';
+import campus from '../data/campus.json';
+import { useAuth } from '../context/AuthContext';
+import { AppButton, Card, Chip, FormInput } from '../components/UI';
+import { useDialog } from '../context/DialogContext';
+import { spacing } from '../theme';
+import { useStyles } from '../context/ThemeContext';
+
+export default function EditProfileScreen({ navigation }) {
+  const showDialog = useDialog();
+  const styles = useStyles(makeStyles);
+  const { user, updateUser } = useAuth();
+  const [fullName, setFullName] = useState(user.fullName);
+  const [faculty, setFaculty] = useState(user.faculty);
+  const [phone, setPhone] = useState(user.phone);
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState({});
+
+  const onSave = async () => {
+    const e = {};
+    if (fullName.trim().split(/\s+/).length < 2) e.fullName = 'Enter your first and last name.';
+    if (!/^(\+961)?\d{8}$/.test(phone.replace(/\s/g, ''))) e.phone = 'Enter a valid Lebanese number (8 digits).';
+    // Password change is optional: only validated if a new password is typed
+    if (password) {
+      if (current !== user.password) e.current = 'Current password is incorrect.';
+      if (password.length < 8) e.password = 'Password must be at least 8 characters.';
+      else if (!/\d/.test(password)) e.password = 'Password must contain at least one number.';
+    }
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
+    await updateUser({
+      fullName: fullName.trim(),
+      faculty,
+      phone: phone.replace(/\s/g, ''),
+      ...(password ? { password } : {}),
+    });
+    showDialog('Profile updated', 'Your changes were saved.', [{ text: 'OK', onPress: () => navigation.goBack() }], 'checkmark-circle-outline');
+  };
+
+  return (
+    <KeyboardScroll style={styles.screen} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
+      <Card>
+        <Text style={styles.group}>Account</Text>
+        <FormInput label="Email" icon="mail-outline" value={user.email} editable={false} style={{ opacity: 0.55 }} />
+        <FormInput label="Student / Staff ID" icon="card-outline" value={user.studentId} editable={false} style={{ opacity: 0.55, marginBottom: 0 }} />
+      </Card>
+
+      <Card style={styles.block}>
+        <Text style={styles.group}>Personal details</Text>
+        <FormInput label="Full name" icon="person-outline" value={fullName} onChangeText={setFullName} error={errors.fullName} />
+        <FormInput label="Phone number" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" error={errors.phone} />
+        <Text style={styles.label}>Faculty</Text>
+        <View style={styles.chips}>
+          {campus.faculties.map((f) => (
+            <Chip key={f} label={f} selected={faculty === f} onPress={() => setFaculty(f)} />
+          ))}
+        </View>
+      </Card>
+
+      <Card style={styles.block}>
+        <Text style={styles.group}>Change password</Text>
+        <Text style={styles.hint}>Optional — leave empty to keep your current password.</Text>
+        <FormInput label="Current password" icon="lock-closed-outline" value={current} onChangeText={setCurrent} secureTextEntry error={errors.current} />
+        <FormInput label="New password" icon="key-outline" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} style={{ marginBottom: 0 }} />
+      </Card>
+
+      <AppButton title="Save changes" icon="checkmark" onPress={onSave} style={{ marginTop: spacing.xl }} />
+    </KeyboardScroll>
+  );
+}
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    screen: { backgroundColor: colors.bg },
+    block: { marginTop: spacing.lg },
+    group: { fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: spacing.md },
+    hint: { fontSize: 13, color: colors.muted, marginBottom: spacing.md, marginTop: -6 },
+    label: { fontSize: 13, fontWeight: '700', color: colors.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  });

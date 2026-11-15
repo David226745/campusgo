@@ -1,0 +1,137 @@
+import React, { useState } from 'react';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { AppButton, SectionTitle } from '../components/UI';
+import { formatDate } from '../utils/time';
+import { money } from '../utils/helpers';
+import { useDialog } from '../context/DialogContext';
+import { radius, shadow, spacing } from '../theme';
+import { useStyles, useTheme } from '../context/ThemeContext';
+
+const AMOUNTS = [5, 10, 20, 50];
+
+export default function WalletScreen() {
+  const showDialog = useDialog();
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  const { wallet, topUp } = useApp();
+  const { user } = useAuth();
+  const [amount, setAmount] = useState(10);
+
+  const spent = wallet.transactions.filter((t) => t.type === 'debit').reduce((s, t) => s + t.amount, 0);
+
+  const onTopUp = () =>
+    showDialog('Top up wallet', `Add ${money(amount)} to your Campus Wallet? (simulated payment)`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Top up', onPress: () => topUp(amount) },
+    ]);
+
+  const header = (
+    <View>
+      {/* Wallet card, styled like a bank card */}
+      <View style={styles.cardFace}>
+        <View style={styles.cardTop}>
+          <Text style={styles.cardBrand}>CampusGo</Text>
+          <Ionicons name="wifi" size={20} color={colors.onSecondaryMuted} style={{ transform: [{ rotate: '90deg' }] }} />
+        </View>
+        <Text style={styles.balanceLabel}>Current balance</Text>
+        <Text style={styles.balance}>{money(wallet.balance)}</Text>
+        <View style={styles.cardBottom}>
+          <Text style={styles.cardHolder}>{user.fullName.toUpperCase()}</Text>
+          <Text style={styles.cardHolder}>ID {user.studentId}</Text>
+        </View>
+      </View>
+      <Text style={styles.spent}>
+        Total spent: <Text style={styles.spentValue}>{money(spent)}</Text>
+      </Text>
+
+      <SectionTitle>Top up</SectionTitle>
+      {/* Four amounts sharing one row */}
+      <View style={styles.amounts}>
+        {AMOUNTS.map((a) => {
+          const selected = amount === a;
+          return (
+            <TouchableOpacity key={a} style={[styles.amount, selected && styles.amountSelected]} activeOpacity={0.75} onPress={() => setAmount(a)}>
+              <Text style={[styles.amountText, selected && { color: colors.onPrimary }]}>${a}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <AppButton title={`Top up ${money(amount)}`} icon="add-circle-outline" onPress={onTopUp} style={{ marginTop: spacing.md }} />
+
+      <SectionTitle>Transactions</SectionTitle>
+    </View>
+  );
+
+  return (
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: 32 }}
+      data={wallet.transactions}
+      keyExtractor={(t) => t.id}
+      ListHeaderComponent={header}
+      ListEmptyComponent={<Text style={styles.muted}>No transactions yet.</Text>}
+      renderItem={({ item }) => {
+        const credit = item.type === 'credit';
+        return (
+          <View style={styles.tx}>
+            <View style={[styles.txIcon, { backgroundColor: credit ? colors.successLight : colors.dangerLight }]}>
+              <Ionicons name={credit ? 'arrow-down' : 'arrow-up'} size={18} color={credit ? colors.success : colors.danger} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.txLabel} numberOfLines={1}>
+                {item.label}
+              </Text>
+              <Text style={styles.muted}>{formatDate(item.date)}</Text>
+            </View>
+            <Text style={[styles.txAmount, { color: credit ? colors.success : colors.danger }]}>
+              {credit ? '+' : '−'}
+              {money(item.amount)}
+            </Text>
+          </View>
+        );
+      }}
+    />
+  );
+}
+
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    screen: { backgroundColor: colors.bg },
+    cardFace: { backgroundColor: colors.secondary, borderRadius: radius.lg, padding: spacing.xl, ...shadow(colors) },
+    cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardBrand: { color: '#FFFFFF', fontSize: 16, fontWeight: '900', letterSpacing: -0.3 },
+    balanceLabel: { color: colors.onSecondaryMuted, fontSize: 13, fontWeight: '700', marginTop: spacing.xl },
+    balance: { color: '#FFFFFF', fontSize: 44, fontWeight: '900', letterSpacing: -1.5 },
+    cardBottom: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.xl },
+    cardHolder: { color: colors.onSecondaryMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+    spent: { textAlign: 'center', color: colors.muted, fontSize: 13, marginTop: spacing.md },
+    spentValue: { color: colors.text, fontWeight: '800' },
+    amounts: { flexDirection: 'row', gap: spacing.sm },
+    amount: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 16,
+      borderRadius: radius.md,
+      backgroundColor: colors.card,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+    },
+    amountSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    amountText: { fontSize: 18, fontWeight: '900', color: colors.text },
+    muted: { fontSize: 12, color: colors.muted, marginTop: 2 },
+    tx: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      ...shadow(colors),
+    },
+    txIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
+    txLabel: { fontSize: 14, fontWeight: '800', color: colors.text },
+    txAmount: { fontSize: 16, fontWeight: '900', marginLeft: spacing.sm },
+  });

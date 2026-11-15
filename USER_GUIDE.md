@@ -1,0 +1,181 @@
+# CampusGo – User Guide
+
+CampusGo lets students and staff of Université Antonine order from the campus cafeteria, coffee corner, bookstore and printing office, and get the order delivered to their classroom during a class break.
+
+---
+
+## 1. Installing and starting the app
+
+1. Install **Node.js** on your computer and the **Expo Go** app on your phone.
+2. Open a terminal in the `campusgo` folder and run:
+   ```bash
+   npm install
+   npx expo start
+   ```
+3. Scan the QR code:
+   - **Android:** with the Expo Go app.
+   - **iPhone:** with the Camera app.
+
+   Your phone and computer must be on the same Wi-Fi. If they can't connect, run `npx expo start --tunnel` instead.
+
+---
+
+## 2. Signing in
+
+| Action | How |
+|---|---|
+| **Sign in** | Enter your university email (must end with `@ua.edu.lb`) and password, then tap **Sign in**. |
+| **Student demo account** | `demo@ua.edu.lb` / `campus123` |
+| **Admin demo account** | `admin@ua.edu.lb` / `admin1234` (opens the admin panel, see section 11) |
+| **Create an account** | Tap **Create an account** and fill in your full name, email, 8-digit student/staff ID, faculty, phone number and password. |
+
+Rules checked by the form:
+- Email must end with `@ua.edu.lb`.
+- The ID must be exactly 8 digits.
+- The phone number must be 8 digits (optionally starting with `+961`).
+- The password must be at least 8 characters and contain a number.
+
+Each error appears under its field.
+
+---
+
+## 3. Stores (Home)
+
+- The photo at the top greets you. Under it, the **yellow tile** shows the next delivery slot and the **green tile** shows your wallet balance. Tap the green tile to open the wallet.
+- Each store shows its category, average preparation time and opening hours.
+- The **Open / Closed** badge is based on the current time.
+- To find a store, use the **search bar** or the **category chips** (Food, Drinks, Stationery, Printing).
+
+---
+
+## 4. Ordering a product
+
+1. Tap a store to see its menu, grouped by category.
+2. Tap a product to see its details.
+3. Choose its options (size, extras) and the quantity. The price updates as you choose.
+4. Tap **Add to cart**.
+
+Notes:
+- **Out of stock** products are shown but can't be added.
+- Closed stores can be browsed but can't take orders.
+- **One store per cart:** if your cart already has items from another store, the app asks whether to empty it first.
+- The bag button (top right) and the **Cart** tab show how many items are in your cart.
+- Every screen you open from another one has a **back arrow** at the top left.
+
+---
+
+## 5. Printing a document
+
+1. Open the **Print** tab.
+2. Tap the upload box to choose a file (simulated), or type the document name.
+3. Enter the number of pages and copies.
+4. Choose:
+   - **Color:** Black & white ($0.05/page) or Color ($0.25/page).
+   - **Sides:** single- or double-sided.
+   - **Binding:** none, staple (+$0.10 per copy) or spiral (+$1.50 per copy).
+5. The **Price** card updates live.
+6. Tap **Add to cart**.
+
+Limits: pages and copies must be greater than 0, and an order can have at most **200 printed pages** (pages × copies).
+
+---
+
+## 6. Cart and checkout
+
+**Cart:**
+- Change quantities with **− / +**, or tap **Remove**.
+- Delivery costs **$0.50**, and is **free from $10**.
+- The **minimum order** is **$2**.
+
+**Checkout:**
+1. **Delivery location:** choose a building and enter your room number (required). If you have saved locations, tap one to fill both fields.
+2. **Delivery time:** choose a class-break slot. A slot is greyed out if it has already passed or if the store doesn't have enough time to prepare the order.
+3. **Payment:** choose **Campus Wallet** or **Cash on delivery**. Wallet payment is refused if your balance is too low.
+4. Check the summary and tap **Place order**, then confirm.
+
+---
+
+## 7. Tracking an order
+
+The tracking screen opens right after you place an order. You can also open it from the **Orders** tab.
+
+- **Status timeline:** Received → Preparing → On the way → Delivered to Building X, Room Y. The time each step was reached is shown under it. The steps are simulated and change every few seconds.
+- The screen also shows the courier's name, the estimated delivery slot, the delivery location and the payment method.
+- **Cancel order** is only available while the status is *Received*. Wallet payments are refunded automatically.
+- Once delivered, you can **rate** the order from 1 to 5 stars and leave a comment.
+
+---
+
+## 8. Orders history
+
+- Lists all your orders with date, store, total and status.
+- Filter by **store** and by **status** (Active, Delivered, Cancelled).
+- **Track / Details** opens the tracking screen.
+- **Reorder** copies the order's items into your cart. Products that are now out of stock are skipped.
+
+---
+
+## 9. Profile and wallet
+
+**Profile:**
+- Shows your name, email, ID, faculty, phone and number of orders.
+- **Edit profile:** change your name, faculty, phone number or password. Your email and ID can't be changed.
+- **Saved delivery locations:** tap **+ Add**, give the location a name (e.g. "My Lab"), then choose a building and a room. Tap the trash icon to delete one.
+- **Log out** is at the bottom.
+
+**Campus Wallet:**
+- Every new account starts with $20.
+- To top up (simulated), choose an amount ($5, $10, $20 or $50) and tap **Top up**.
+- The transactions list shows top-ups (green), payments (red) and refunds.
+
+---
+
+## 10. Presenting outside campus hours
+
+Opening hours and delivery slots use the phone's current time, so in the evening or on Sunday every store shows **Closed**. To present at any time, open `src/config.js` and set a fake clock, for example:
+
+```js
+DEMO_TIME: '09:00',
+DEMO_DAY: 2, // Tuesday
+```
+
+---
+
+## 11. Appearance
+
+Turn on **Dark mode** under **Appearance** in Profile or Admin Settings. CampusGo remembers the choice on this device. Dark mode uses midnight navy backgrounds, slate cards, warm cream text, and apricot actions.
+
+---
+
+## 12. Admin panel
+
+Sign in with an admin account (demo: `admin@ua.edu.lb` / `admin1234`). Admins get their own tabs instead of the ordering app.
+
+**Stores tab**
+- Tap **+** (top right) to add a store. Fill in its name, category, description, icon, color, preparation time, opening and closing hours (HH:MM) and open days.
+- On a store card:
+  - **Products** lists the store's products.
+  - **Edit** changes the store.
+  - **Delete** removes the store and all its products.
+- The **Printing Office** can be edited but not deleted, because the Print tab uses it.
+
+**Products** (from a store card)
+- Tap **+** to add a product: name, category, price, an emoji, a description, and optionally the web address of a photo. The emoji is shown when there is no photo or the photo cannot load.
+- Use the **switch** to mark a product in or out of stock.
+- Tap the pencil to edit a product, or the trash icon to delete it.
+
+**Staff tab**
+- **Accounts:**
+  - Search, or filter by role (Student, Staff, Admin).
+  - Tap **+** to create an account.
+  - Tap an account to edit its role, faculty, phone or password.
+  - Tap the trash icon to delete an account. This also deletes its orders and wallet.
+  - You cannot delete your own account or remove your own admin role.
+- **Couriers:** add or remove delivery staff. A courier from this list is assigned to each new order.
+
+**Settings tab**
+- An overview of how many stores, products, accounts and couriers there are.
+- **Reset catalog to original data** puts stores, products and couriers back to the mock data. Accounts are not changed.
+- **Log out**.
+
+All changes are saved on the phone and are visible to students right away. For example, a new store appears on their Home screen.
