@@ -59,7 +59,11 @@ export default function LoginScreen({ navigation }) {
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
+          autoCorrect={false}
           keyboardType="email-address"
+          autoComplete="email"
+          textContentType="username"
+          returnKeyType="next"
           error={errors.email}
         />
         <FormInput
@@ -69,12 +73,20 @@ export default function LoginScreen({ navigation }) {
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={onSubmit}
           error={errors.password}
         />
-        {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
-        <AppButton title={submitting ? 'Signing in…' : 'Sign in'} icon="arrow-forward" onPress={onSubmit} disabled={submitting} />
+        {errors.form ? (
+          <Text style={styles.formError} accessibilityRole="alert">
+            {errors.form}
+          </Text>
+        ) : null}
+        <AppButton title={submitting ? 'Signing in…' : 'Sign in'} icon="arrow-forward" onPress={onSubmit} loading={submitting} />
 
-        <TouchableOpacity onPress={() => navigation.navigate('SignUp')} style={styles.link} activeOpacity={0.6}>
+        <TouchableOpacity onPress={() => navigation.navigate('SignUp')} style={styles.link} activeOpacity={0.6} accessibilityRole="link">
           {/* nested Text: one sentence with two styles */}
           <Text style={styles.linkText}>
             New to CampusGo? <Text style={styles.linkStrong}>Create an account</Text>
@@ -109,6 +121,9 @@ const makeStyles = (colors) =>
     form: {
       backgroundColor: colors.card,
       marginHorizontal: spacing.lg,
+      width: '100%',
+      maxWidth: 460, // stays readable on tablets and computers
+      alignSelf: 'center',
       marginTop: -48,
       padding: spacing.xl,
       borderRadius: radius.lg,
@@ -125,7 +140,7 @@ const makeStyles = (colors) =>
     },
     link: { marginTop: spacing.lg, alignItems: 'center' },
     linkText: { color: colors.muted, fontSize: 14 },
-    linkStrong: { color: colors.text, fontWeight: '800' },
+    linkStrong: { color: colors.primary, fontWeight: '800' },
     demoBox: { alignItems: 'center', padding: spacing.xl },
     demo: { color: colors.muted, fontSize: 12, marginTop: 2 },
 

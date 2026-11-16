@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
-import { Badge, Chip, EmptyState, statusTone } from '../components/UI';
+import { AppButton, Badge, Chip, EmptyState, statusTone } from '../components/UI';
 import { formatDate } from '../utils/time';
 import { money } from '../utils/helpers';
 import { customerStatusShort, isActiveOrder } from '../utils/orderStatus';
@@ -18,7 +18,15 @@ export default function OrdersScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
-  const { orders, cart, reorder } = useApp();
+  const { orders, cart, reorder, reloadOrders } = useApp();
+  const [refreshing, setRefreshing] = useState(false);
+
+  // pull down to reload the orders
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await reloadOrders();
+    setRefreshing(false);
+  };
   const [storeFilter, setStoreFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -75,7 +83,13 @@ export default function OrdersScreen({ navigation }) {
     const count = o.items.reduce((s, i) => s + i.qty, 0);
     const finished = o.status === 'Delivered' || o.status === 'Cancelled';
     return (
-      <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={() => navigation.navigate('OrderTracking', { orderId: o.id })}>
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('OrderTracking', { orderId: o.id })}
+        accessibilityRole="button"
+        accessibilityLabel={`${o.storeName} order, ${customerStatusShort(o.status)}, ${money(o.total)}`}
+      >
         {/* colored strip on the left: stretches to the card height (alignItems: stretch) */}
         <View style={[styles.strip, { backgroundColor: tint }]} />
         <View style={styles.cardBody}>
@@ -108,10 +122,15 @@ export default function OrdersScreen({ navigation }) {
               ) : null}
             </View>
             <View style={styles.actions}>
-              <TouchableOpacity style={styles.ghostBtn} activeOpacity={0.7} onPress={() => navigation.navigate('OrderTracking', { orderId: o.id })}>
+              <TouchableOpacity
+                style={styles.ghostBtn}
+                activeOpacity={0.7}
+                onPress={() => navigation.navigate('OrderTracking', { orderId: o.id })}
+                accessibilityRole="button"
+              >
                 <Text style={styles.ghostText}>{finished ? 'Details' : 'Track'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.solidBtn} activeOpacity={0.7} onPress={() => onReorder(o)}>
+              <TouchableOpacity style={styles.solidBtn} activeOpacity={0.7} onPress={() => onReorder(o)} accessibilityRole="button" accessibilityLabel="Reorder">
                 <Ionicons name="refresh" size={15} color={colors.onPrimary} />
                 <Text style={styles.solidText}>Reorder</Text>
               </TouchableOpacity>
@@ -129,12 +148,24 @@ export default function OrdersScreen({ navigation }) {
       data={filtered}
       keyExtractor={(o) => o.id}
       renderItem={renderOrder}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListHeaderComponent={orders.length ? header : null}
       ListEmptyComponent={
         orders.length ? (
-          <Text style={[styles.muted, { textAlign: 'center', marginTop: spacing.xl, fontSize: 14 }]}>No orders match these filters.</Text>
+          <EmptyState icon="filter-outline" title="No matching orders" message="Try another store or status.">
+            <AppButton
+              title="Show all orders"
+              variant="outline"
+              onPress={() => {
+                setStoreFilter('all');
+                setStatusFilter('All');
+              }}
+            />
+          </EmptyState>
         ) : (
-          <EmptyState icon="receipt-outline" title="No orders yet" message="Your past orders will appear here." />
+          <EmptyState icon="receipt-outline" title="No orders yet" message="Your orders and their delivery status will appear here.">
+            <AppButton title="Browse stores" icon="storefront-outline" onPress={() => navigation.navigate('HomeTab', { screen: 'Home' })} />
+          </EmptyState>
         )
       }
     />

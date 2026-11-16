@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, FlatList, ImageBackground, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, ImageBackground, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
-import { Badge, Chip, Photo } from '../components/UI';
+import { AppButton, Badge, Chip, EmptyState, Photo } from '../components/UI';
 import { getNow, isStoreOpen, nextAvailableSlot, slotLabel, storeHoursLabel } from '../utils/time';
 import { money } from '../utils/helpers';
 import { radius, shadow, spacing } from '../theme';
@@ -64,6 +64,8 @@ export default function HomeScreen({ navigation }) {
         <TouchableOpacity
           style={[styles.tile, { backgroundColor: colors.secondary }]}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={`Wallet balance ${money(wallet.balance)}. Open wallet`}
           onPress={() => navigation.navigate('ProfileTab', { screen: 'Wallet', initial: false })}
         >
           <Ionicons name="wallet" size={20} color="#FFFFFF" />
@@ -78,11 +80,13 @@ export default function HomeScreen({ navigation }) {
           style={styles.searchInput}
           placeholder="Search a store or category"
           placeholderTextColor={colors.muted}
+          accessibilityLabel="Search a store or category"
+          returnKeyType="search"
           value={query}
           onChangeText={setQuery}
         />
         {query ? (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
+          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={20} color={colors.muted} />
           </TouchableOpacity>
         ) : null}
@@ -105,7 +109,13 @@ export default function HomeScreen({ navigation }) {
   const renderStore = ({ item }) => {
     const open = isStoreOpen(item, now);
     return (
-      <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={() => navigation.navigate('StoreMenu', { storeId: item.id })}>
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('StoreMenu', { storeId: item.id })}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${open ? 'open' : 'closed'}, ${storeHoursLabel(item)}`}
+      >
         <View>
           <Photo uri={item.cover} icon={item.icon} tint={item.color} emojiSize={44} style={styles.cover} />
           {!open ? <View style={styles.closedOverlay} /> : null}
@@ -147,23 +157,21 @@ export default function HomeScreen({ navigation }) {
       ListEmptyComponent={
         catalog.loadError && !catalog.stores.length ? (
           // Supabase could not be reached: nothing is stored on the phone, so explain and retry
-          <View style={styles.noResults}>
-            <Text style={styles.noResultsText}>Cannot load the stores. {catalog.loadError}</Text>
-            <Button title="Try again" color={colors.text} onPress={catalog.refresh} />
-          </View>
+          <EmptyState icon="cloud-offline-outline" title="Cannot load the stores" message={catalog.loadError}>
+            <AppButton title="Try again" icon="refresh" onPress={catalog.refresh} />
+          </EmptyState>
         ) : (
-        <View style={styles.noResults}>
-          <Text style={styles.noResultsText}>No store matches your search.</Text>
-          {/* core Button component */}
-          <Button
-            title="Clear filters"
-            color={colors.text}
-            onPress={() => {
-              setQuery('');
-              setCategory('All');
-            }}
-          />
-        </View>
+          <EmptyState icon="search-outline" title="No store found" message="Nothing matches your search or category.">
+            <AppButton
+              title="Clear filters"
+              variant="outline"
+              icon="close"
+              onPress={() => {
+                setQuery('');
+                setCategory('All');
+              }}
+            />
+          </EmptyState>
         )
       }
     />
@@ -213,7 +221,7 @@ const makeStyles = (colors) =>
     cover: { height: 140, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
     closedOverlay: {
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(15,92,168,0.65)',
+      backgroundColor: colors.overlay,
       borderTopLeftRadius: radius.lg,
       borderTopRightRadius: radius.lg,
     },
@@ -234,6 +242,4 @@ const makeStyles = (colors) =>
     logo: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
     storeName: { fontSize: 17, fontWeight: '800', color: colors.text },
     storeMeta: { fontSize: 13, color: colors.muted, marginTop: 2 },
-    noResults: { alignItems: 'center', marginTop: spacing.xl, gap: spacing.md },
-    noResultsText: { color: colors.muted, fontSize: 15 },
   });

@@ -31,6 +31,7 @@ export default function SignUpScreen() {
   const { signup } = useAuth();
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false); // waiting for the server
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
   const onSubmit = async () => {
@@ -38,12 +39,14 @@ export default function SignUpScreen() {
     setErrors(e);
     if (Object.keys(e).length) return;
     const { confirm, ...data } = form;
+    setSubmitting(true);
     const err = await signup({
       ...data,
       fullName: data.fullName.trim(),
       studentId: data.studentId.trim(),
       phone: data.phone.replace(/\s/g, ''),
     });
+    setSubmitting(false);
     if (err) setErrors({ form: err });
   };
 
@@ -104,7 +107,13 @@ export default function SignUpScreen() {
       </Card>
 
       {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
-      <AppButton title="Create account" icon="checkmark" onPress={onSubmit} style={{ marginTop: spacing.xl }} />
+      <AppButton
+        title={submitting ? 'Creating account…' : 'Create account'}
+        icon="checkmark"
+        onPress={onSubmit}
+        loading={submitting}
+        style={{ marginTop: spacing.xl }}
+      />
     </KeyboardScroll>
   );
 }
@@ -112,7 +121,7 @@ export default function SignUpScreen() {
 const makeStyles = (colors) =>
   StyleSheet.create({
     screen: { backgroundColor: colors.bg },
-    container: { padding: spacing.lg, paddingBottom: 40 },
+    container: { padding: spacing.lg, paddingBottom: 40, width: '100%', maxWidth: 560, alignSelf: 'center' },
     intro: { color: colors.muted, fontSize: 15, marginBottom: spacing.lg },
     group: { fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: spacing.md },
     block: { marginTop: spacing.lg },

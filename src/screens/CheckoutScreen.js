@@ -118,7 +118,15 @@ export default function CheckoutScreen({ navigation }) {
           {catalog.buildings.map((b) => {
             const selected = buildingId === b.id;
             return (
-              <TouchableOpacity key={b.id} style={[styles.tile, selected && styles.tileSelected]} activeOpacity={0.75} onPress={() => setBuildingId(b.id)}>
+              <TouchableOpacity
+                key={b.id}
+                style={[styles.tile, selected && styles.tileSelected]}
+                activeOpacity={0.75}
+                onPress={() => setBuildingId(b.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${b.name}, ${b.description}`}
+              >
                 <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text>
                 <Text style={[styles.tileName, selected && styles.onSelected]} numberOfLines={1}>
                   {b.name}
@@ -202,7 +210,7 @@ export default function CheckoutScreen({ navigation }) {
         title={placing ? 'Placing order…' : `Place order · ${money(total)}`}
         icon="checkmark-circle"
         onPress={onPlace}
-        disabled={placing}
+        loading={placing}
         style={{ marginTop: spacing.lg }}
       />
     </KeyboardScroll>
@@ -227,7 +235,14 @@ function PayOption({ icon, title, subtitle, selected, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.75} style={[styles.pay, selected && styles.paySelected]}>
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.75}
+      style={[styles.pay, selected && styles.paySelected]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${title}. ${subtitle}`}
+    >
       <View style={[styles.payIcon, selected && { backgroundColor: colors.primary }]}>
         <Ionicons name={icon} size={20} color={selected ? colors.onPrimary : colors.muted} />
       </View>
@@ -235,7 +250,7 @@ function PayOption({ icon, title, subtitle, selected, onPress }) {
         <Text style={styles.payTitle}>{title}</Text>
         <Text style={styles.paySub}>{subtitle}</Text>
       </View>
-      <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected ? colors.text : colors.border} />
+      <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected ? colors.primary : colors.border} />
     </TouchableOpacity>
   );
 }
@@ -245,8 +260,8 @@ const makeStyles = (colors) =>
     screen: { backgroundColor: colors.bg },
     block: { marginTop: spacing.lg },
     stepRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
-    stepNumber: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
-    stepNumberText: { color: colors.bg, fontWeight: '900', fontSize: 14 },
+    stepNumber: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+    stepNumberText: { color: colors.onPrimary, fontWeight: '900', fontSize: 14 },
     stepTitle: { flex: 1, fontSize: 19, fontWeight: '800', color: colors.text, marginLeft: spacing.md },
     small: { fontSize: 13, color: colors.muted, marginBottom: 8, fontWeight: '600' },
     chips: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -257,7 +272,7 @@ const makeStyles = (colors) =>
     tileName: { fontSize: 14, fontWeight: '800', color: colors.text, marginTop: 2 },
     tileDesc: { fontSize: 11, color: colors.muted, marginTop: 1 },
     onSelected: { color: colors.onPrimary },
-    error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm, fontWeight: '600' },
+    error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm, fontWeight: '600', lineHeight: 18 },
     pay: {
       flexDirection: 'row',
       alignItems: 'center',

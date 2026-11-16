@@ -168,7 +168,7 @@ function QuickViewContent({ product, store, wide, onClose, onViewDetails, onView
 
 const makeStyles = (colors) =>
   StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+    backdrop: { flex: 1, backgroundColor: colors.overlay },
     bottom: { justifyContent: 'flex-end' },
     center: { justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
     window: { backgroundColor: colors.card, overflow: 'hidden', ...shadow(colors) },

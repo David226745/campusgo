@@ -11,6 +11,7 @@
     "@supabase/supabase-js": "^2.119.0",
     "expo": "~58.0.23",
     "expo-audio": "~58.0.12",
+    "expo-document-picker": "~58.0.5",
     "expo-splash-screen": "~58.0.13",
     "expo-status-bar": "~58.0.4",
     "react": "19.3.0",
@@ -27,7 +28,7 @@
     "web": "expo start --web",
     "test:backend": "node --use-system-ca tests/backend.test.mjs",
     "lint": "expo lint",
-    "test": "node --test --no-warnings tests/storeHours.test.mjs"
+    "test": "node --test --no-warnings tests/storeHours.test.mjs tests/pdfPages.test.mjs"
   },
   "private": true,
   "devDependencies": {

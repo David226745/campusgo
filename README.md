@@ -141,7 +141,7 @@ Store teams see only their stores' orders; couriers see only ready orders that n
 
 ### Everything is in Supabase
 
-There are no local JSON files or local databases: accounts, catalog, faculties, cart, orders, wallet, saved locations and the dark-mode choice are all stored in Supabase. The only thing kept on the phone is the sign-in token, so the user stays signed in. The app has no offline copy: without internet it shows "Cannot load the stores" with a **Try again** button.
+There are no local JSON files or local databases: accounts, catalog, faculties, cart, orders, wallet, saved locations and the dark-mode choice are all stored in Supabase. Nothing is kept on the phone, not even the sign-in: every time the app starts it opens on **Login / Sign up** (the session lives in memory only, `persistSession: false` in `src/lib/supabase.js`). Right after signing in, a skeleton of the app is shown while the account's data downloads. The app has no offline copy: without internet it shows "Cannot load the stores" with a **Try again** button.
 
 **Live updates:** when stock, stores, couriers or an order change, Supabase tells every open app right away (Realtime), and the catalog is also reloaded every 30 seconds.
 

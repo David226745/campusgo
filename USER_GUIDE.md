@@ -29,6 +29,8 @@ CampusGo lets students and staff of Université Antonine order from the campus c
 | **Admin demo account** | `admin@ua.edu.lb` / `admin1234` (opens the admin panel, see section 11) |
 | **Create an account** | Tap **Create an account** and fill in your full name, email, 8-digit student/staff ID, faculty, phone number and password. |
 
+Every time the app is opened (or restarted), it asks you to sign in again. While your account loads, a grey outline of the app (a skeleton screen) is shown for a moment.
+
 Rules checked by the form:
 - Email must end with `@ua.edu.lb`.
 - The ID must be exactly 8 digits.
@@ -68,8 +70,10 @@ Notes:
 ## 5. Printing a document
 
 1. Open the **Print** tab.
-2. Tap the upload box to choose a file (simulated), or type the document name.
-3. Enter the number of pages and copies.
+2. Tap **Choose a file** and pick the document from your phone or computer: PDF, Word, PowerPoint or an image, up to 25 MB.
+   - For a PDF, the number of pages is filled in for you ("12 pages found"). Check it, and change it if needed.
+   - Use the arrows button to pick another file, or **×** to remove it.
+3. Enter (or check) the number of pages, and the number of copies.
 4. Choose:
    - **Color:** Black & white ($0.05/page) or Color ($0.25/page).
    - **Sides:** single- or double-sided.

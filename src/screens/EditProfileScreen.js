@@ -19,6 +19,7 @@ export default function EditProfileScreen({ navigation }) {
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false); // waiting for the server
 
   const onSave = async () => {
     const e = {};
@@ -34,12 +35,14 @@ export default function EditProfileScreen({ navigation }) {
     if (Object.keys(e).length) return;
 
     // The server checks the current password before changing it
+    setSaving(true);
     const err = await updateUser({
       fullName: fullName.trim(),
       faculty,
       phone: phone.replace(/\s/g, ''),
       ...(password ? { password, currentPassword: current } : {}),
     });
+    setSaving(false);
     if (err) {
       setErrors(err === 'Current password is incorrect.' ? { current: err } : { form: err });
       return;
@@ -75,7 +78,7 @@ export default function EditProfileScreen({ navigation }) {
       </Card>
 
       {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
-      <AppButton title="Save changes" icon="checkmark" onPress={onSave} style={{ marginTop: spacing.xl }} />
+      <AppButton title={saving ? 'Saving…' : 'Save changes'} icon="checkmark" onPress={onSave} loading={saving} style={{ marginTop: spacing.xl }} />
     </KeyboardScroll>
   );
 }
