@@ -39,6 +39,7 @@ import AdminStaffScreen from './src/screens/admin/AdminStaffScreen';
 import AdminUserFormScreen from './src/screens/admin/AdminUserFormScreen';
 import AdminSettingsScreen from './src/screens/admin/AdminSettingsScreen';
 import AdminOrdersScreen from './src/screens/admin/AdminOrdersScreen';
+import AdminRevenueScreen from './src/screens/admin/AdminRevenueScreen';
 import StoreOrdersScreen from './src/screens/staff/StoreOrdersScreen';
 import CourierOrdersScreen from './src/screens/staff/CourierOrdersScreen';
 import StaffProfileScreen from './src/screens/staff/StaffProfileScreen';
@@ -59,6 +60,7 @@ const AdminStoresStack = createNativeStackNavigator();
 const AdminStaffStack = createNativeStackNavigator();
 const AdminSettingsStack = createNativeStackNavigator();
 const AdminOrdersStack = createNativeStackNavigator();
+const AdminRevenueStack = createNativeStackNavigator();
 const StaffOrdersStack = createNativeStackNavigator();
 const StaffProfileStack = createNativeStackNavigator();
 
@@ -209,6 +211,15 @@ function AdminOrdersStackScreen() {
   );
 }
 
+function AdminRevenueStackScreen() {
+  const options = useStackOptions();
+  return (
+    <AdminRevenueStack.Navigator screenOptions={options}>
+      <AdminRevenueStack.Screen name="AdminRevenue" component={AdminRevenueScreen} options={{ title: 'Revenue' }} />
+    </AdminRevenueStack.Navigator>
+  );
+}
+
 // Red number on a tab: orders waiting for this person (new orders, or ready orders for couriers)
 function useWaitingBadge() {
   const { waitingCount } = useOrderBoard();
@@ -219,7 +230,7 @@ function useWaitingBadge() {
   };
 }
 
-const ADMIN_TAB_ICONS = { OrdersAdminTab: 'receipt', StoresAdminTab: 'storefront', StaffAdminTab: 'people', SettingsAdminTab: 'settings' };
+const ADMIN_TAB_ICONS = { OrdersAdminTab: 'receipt', RevenueAdminTab: 'bar-chart', StoresAdminTab: 'storefront', StaffAdminTab: 'people', SettingsAdminTab: 'settings' };
 
 function AdminTabs() {
   const tabOptions = useTabOptions(ADMIN_TAB_ICONS);
@@ -227,6 +238,7 @@ function AdminTabs() {
   return (
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen name="OrdersAdminTab" component={AdminOrdersStackScreen} options={{ title: 'Orders', ...badge }} />
+      <Tab.Screen name="RevenueAdminTab" component={AdminRevenueStackScreen} options={{ title: 'Revenue' }} />
       <Tab.Screen name="StoresAdminTab" component={AdminStoresStackScreen} options={{ title: 'Stores' }} />
       <Tab.Screen name="StaffAdminTab" component={AdminStaffStackScreen} options={{ title: 'Staff' }} />
       <Tab.Screen name="SettingsAdminTab" component={AdminSettingsStackScreen} options={{ title: 'Settings' }} />

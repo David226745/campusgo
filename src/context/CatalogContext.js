@@ -50,6 +50,8 @@ const toStore = (r) => ({
   close: r.close,
   sortOrder: r.sort_order,
   team: r.team || r.id, // store team that handles its orders (the Coffee Corner belongs to the Cafeteria team)
+  serviceType: r.service_type || 'other', // cafeteria / printing / other (revenue dashboard)
+  openMode: r.open_mode || 'auto', // auto / always_open / always_closed (see isStoreOpen)
 });
 
 // One entry per store team, named after its main store: [{ id, name, icon, color, storeIds }]
@@ -76,6 +78,8 @@ const fromStore = (s) => ({
   open: s.open,
   close: s.close,
   sort_order: s.sortOrder ?? 100,
+  service_type: s.serviceType || 'other',
+  open_mode: s.openMode || 'auto',
 });
 const toProduct = (r) => ({
   id: r.id,

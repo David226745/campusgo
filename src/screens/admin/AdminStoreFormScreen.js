@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../../context/CatalogContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
 import { AppButton, Card, Chip, FormInput, Photo } from '../../components/UI';
-import { toMinutes } from '../../utils/time';
+import { OPEN_MODES, toMinutes } from '../../utils/time';
+import { SERVICES } from '../../utils/helpers';
 import { radius, spacing } from '../../theme';
 
 const ICONS = ['restaurant', 'cafe', 'book', 'print', 'pizza', 'fast-food', 'ice-cream', 'nutrition', 'basket', 'storefront', 'medkit', 'shirt'];
@@ -30,6 +31,8 @@ export default function AdminStoreFormScreen({ route, navigation }) {
     open: existing?.open || '08:00',
     close: existing?.close || '16:00',
     openDays: existing?.openDays || [1, 2, 3, 4, 5],
+    openMode: existing?.openMode || 'auto',
+    serviceType: existing?.serviceType || 'other',
   });
   const [errors, setErrors] = useState({});
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
@@ -70,6 +73,8 @@ export default function AdminStoreFormScreen({ route, navigation }) {
       open: form.open,
       close: form.close,
       openDays: form.openDays,
+      openMode: form.openMode,
+      serviceType: form.serviceType,
     });
     navigation.goBack();
   };
@@ -100,6 +105,12 @@ export default function AdminStoreFormScreen({ route, navigation }) {
         <View style={styles.chips}>
           {categories.map((c) => (
             <Chip key={c} label={c} selected={form.category === c} onPress={() => set('category')(c)} />
+          ))}
+        </View>
+        <Text style={styles.label}>Service (for the revenue report)</Text>
+        <View style={styles.chips}>
+          {Object.entries(SERVICES).map(([k, label]) => (
+            <Chip key={k} label={label} selected={form.serviceType === k} onPress={() => set('serviceType')(k)} />
           ))}
         </View>
         <FormInput label="Description" placeholder="Short description" value={form.description} onChangeText={set('description')} multiline />
@@ -138,6 +149,19 @@ export default function AdminStoreFormScreen({ route, navigation }) {
 
       <Card style={styles.block}>
         <Text style={styles.group}>Schedule</Text>
+        <Text style={styles.label}>Open mode</Text>
+        <View style={styles.chips}>
+          {Object.entries(OPEN_MODES).map(([k, label]) => (
+            <Chip key={k} label={label} selected={form.openMode === k} onPress={() => set('openMode')(k)} />
+          ))}
+        </View>
+        <Text style={styles.hint}>
+          {form.openMode === 'always_open'
+            ? 'Takes orders at any hour, ignoring the days and times below (useful for testing).'
+            : form.openMode === 'always_closed'
+              ? 'Takes no orders until you change this back.'
+              : 'Open on the selected days, between the opening and closing time (campus time).'}
+        </Text>
         <FormInput label="Average preparation time (minutes)" icon="timer-outline" value={form.prepTime} onChangeText={set('prepTime')} keyboardType="number-pad" error={errors.prepTime} />
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <FormInput label="Opens" placeholder="08:00" value={form.open} onChangeText={set('open')} error={errors.open} style={{ flex: 1 }} />
@@ -182,4 +206,5 @@ const makeStyles = (colors) =>
     colorDot: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
     colorSelected: { borderWidth: 3, borderColor: colors.text },
     error: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+    hint: { fontSize: 13, color: colors.muted, marginBottom: spacing.md },
   });

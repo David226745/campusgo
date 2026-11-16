@@ -26,7 +26,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test:backend": "node --use-system-ca tests/backend.test.mjs",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node --test --no-warnings tests/storeHours.test.mjs"
   },
   "private": true,
   "devDependencies": {

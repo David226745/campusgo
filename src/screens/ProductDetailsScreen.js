@@ -1,10 +1,9 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { qtyInCart, stockOf, useCatalog } from '../context/CatalogContext';
+import { useCatalog } from '../context/CatalogContext';
 import CartButton from '../components/CartButton';
 import { AppButton, Badge, Chip, EmptyState, Photo, QuantityStepper } from '../components/UI';
-import { useApp } from '../context/AppContext';
-import { isStoreOpen } from '../utils/time';
+import useProductPurchase from '../hooks/useProductPurchase';
 import { money } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
 import { radius, shadow, spacing } from '../theme';
@@ -16,13 +15,8 @@ export default function ProductDetailsScreen({ route, navigation }) {
   const catalog = useCatalog();
   const product = catalog.getProduct(route.params.productId);
   const store = product ? catalog.getStore(product.storeId) : null;
-  const { addToCart, cart } = useApp();
-
-  // selections: { [optionName]: [choiceLabel, ...] } — single-choice groups default to the first choice
-  const [selected, setSelected] = useState(() =>
-    Object.fromEntries((product?.options || []).map((o) => [o.name, o.multiple ? [] : [o.choices[0].label]]))
-  );
-  const [qty, setQty] = useState(1);
+  // options, price, stock limit and add-to-cart: shared with the quick view
+  const buy = useProductPurchase(product, store);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: store?.name || '', headerRight: () => <CartButton /> });
@@ -36,59 +30,20 @@ export default function ProductDetailsScreen({ route, navigation }) {
       </View>
     );
   }
-  const open = isStoreOpen(store);
+  const { selected, toggle, unitPrice, open, stock, inCart, remaining, chosen, canAdd, setQty } = buy;
 
-  const toggle = (opt, label) =>
-    setSelected((s) => {
-      if (!opt.multiple) return { ...s, [opt.name]: [label] };
-      const cur = s[opt.name];
-      return { ...s, [opt.name]: cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label] };
-    });
-
-  const extras = product.options.reduce(
-    (sum, o) => sum + o.choices.filter((c) => selected[o.name].includes(c.label)).reduce((a, c) => a + c.price, 0),
-    0
-  );
-  const unitPrice = product.price + extras;
-  const details = product.options
-    .map((o) => selected[o.name].join(', '))
-    .filter(Boolean)
-    .join(' · ');
-
-  // Available quantity (set by the admin), minus what is already in the cart
-  const stock = stockOf(product);
-  const inCart = cart.storeId === store.id ? qtyInCart(cart, product.id) : 0;
-  const remaining = Math.max(0, stock - inCart);
-  const chosen = Math.min(qty, remaining); // never more than what is left
-  const canAdd = remaining > 0 && open;
-
-  const doAdd = (replace) => {
-    const item = {
-      key: `${product.id}|${details}`,
-      productId: product.id,
-      name: product.name,
-      emoji: product.emoji,
-      image: product.image,
-      details,
-      unitPrice,
-      qty: chosen,
-    };
-    const res = addToCart(store.id, item, { replace });
-    if (res === 'other_store') {
-      const other = catalog.getStore(cart.storeId);
+  const onAdd = () =>
+    buy.add((count) =>
       showDialog(
-        'Start a new cart?',
-        `Your cart already contains items from ${other?.name || 'another store'}. A cart can only contain products from one store. Empty it and add this item?`,
-        [{ text: 'Cancel', style: 'cancel' }, { text: 'Empty cart', style: 'destructive', onPress: () => doAdd(true) }]
-      );
-      return;
-    }
-    setQty(1);
-    showDialog('Added to cart', `${chosen} × ${product.name}`, [
-      { text: 'Keep browsing', onPress: () => navigation.goBack() },
-      { text: 'View cart', onPress: () => navigation.navigate('CartTab', { screen: 'Cart' }) },
-    ], 'cart-outline');
-  };
+        'Added to cart',
+        `${count} × ${product.name}`,
+        [
+          { text: 'Keep browsing', onPress: () => navigation.goBack() },
+          { text: 'View cart', onPress: () => navigation.navigate('CartTab', { screen: 'Cart' }) },
+        ],
+        'cart-outline'
+      )
+    );
 
   return (
     <View style={styles.screen}>
@@ -154,10 +109,10 @@ export default function ProductDetailsScreen({ route, navigation }) {
           <Text style={styles.total}>{money(unitPrice * Math.max(chosen, 1))}</Text>
         </View>
         <AppButton
-          title={stock === 0 ? 'Out of stock' : remaining === 0 ? 'All in your cart' : !open ? 'Store closed' : 'Add to cart'}
+          title={buy.buttonLabel}
           icon={canAdd ? 'bag-add-outline' : undefined}
           disabled={!canAdd}
-          onPress={() => doAdd(false)}
+          onPress={onAdd}
           style={{ flex: 1, marginLeft: spacing.lg }}
         />
       </View>

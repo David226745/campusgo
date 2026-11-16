@@ -5,7 +5,7 @@ import { PROTECTED_STORES, useCatalog } from '../../context/CatalogContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
 import { Badge, EmptyState, Photo } from '../../components/UI';
 import HeaderButton from '../../components/HeaderButton';
-import { isStoreOpen, storeHoursLabel } from '../../utils/time';
+import { isStoreOpen, OPEN_MODES, storeHoursLabel } from '../../utils/time';
 import { useDialog } from '../../context/DialogContext';
 import { radius, shadow, spacing } from '../../theme';
 
@@ -38,7 +38,10 @@ export default function AdminStoresScreen({ navigation }) {
         <View style={styles.top}>
           <Photo uri={item.cover} icon={item.icon} tint={item.color} emojiSize={30} style={styles.cover} />
           <View style={{ flex: 1 }}>
-            <Badge label={open ? 'Open' : 'Closed'} tone={open ? 'success' : 'danger'} />
+            <View style={styles.badges}>
+              <Badge label={open ? 'Open' : 'Closed'} tone={open ? 'success' : 'danger'} />
+              {item.openMode !== 'auto' ? <Badge label={OPEN_MODES[item.openMode]} tone="warning" /> : null}
+            </View>
             <Text style={styles.name} numberOfLines={1}>
               {item.name}
             </Text>
@@ -65,7 +68,7 @@ export default function AdminStoresScreen({ navigation }) {
       data={stores}
       keyExtractor={(s) => s.id}
       renderItem={renderStore}
-      ListHeaderComponent={<Text style={styles.hint}>Tap + to add a store. Manage each store's products from its card.</Text>}
+      ListHeaderComponent={<Text style={styles.hint}>Tap + to add a store. Manage each store&apos;s products from its card.</Text>}
       ListEmptyComponent={<EmptyState icon="storefront-outline" title="No stores" message="Add the first campus store." />}
     />
   );
@@ -90,6 +93,7 @@ const makeStyles = (colors) =>
     hint: { color: colors.muted, fontSize: 13, marginBottom: spacing.md },
     card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.lg, ...shadow(colors) },
     top: { flexDirection: 'row', alignItems: 'center' },
+    badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     cover: { width: 92, height: 92, borderRadius: radius.md, marginRight: spacing.md },
     name: { fontSize: 17, fontWeight: '800', color: colors.text, marginTop: 6 },
     muted: { fontSize: 12, color: colors.muted, marginTop: 2 },

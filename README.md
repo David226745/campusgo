@@ -30,9 +30,19 @@ Demo accounts:
 - Store teams: `cafeteria@ua.edu.lb` / `cafe1234` (Cafeteria + Coffee Corner), `bookstore@ua.edu.lb` / `books1234`, `printing@ua.edu.lb` / `print1234`
 - Courier: `courier@ua.edu.lb` / `courier1234`
 
-## Demo clock
+## Opening hours and the "Always Open Test Shop"
 
-Opening hours and delivery slots use the current time. To demo outside campus hours, set `DEMO_TIME` (e.g. `'09:00'`) and `DEMO_DAY` (e.g. `2` for Tuesday) in `src/config.js`.
+Each store has an **open mode** (admin → Stores → Edit → Schedule):
+
+| Open mode | Meaning |
+|---|---|
+| Opening hours (`auto`, default) | Open on its open days, between its opening and closing time, in **campus time (Asia/Beirut)**, whatever the phone's time zone |
+| Always open (`always_open`) | Takes orders at any hour (for testing and demos) |
+| Always closed (`always_closed`) | Takes no orders |
+
+One rule decides: `isStoreOpen(store, now)` in `src/utils/time.js` for the screens, and the same rule in SQL (`public.is_store_open`) on the server, which refuses an order for a closed store (the stock and the wallet are left untouched).
+
+To try ordering outside campus hours, use the **Always Open Test Shop** (3 test products), or set any store to *Always open* for a while.
 
 ## Structure
 
@@ -48,6 +58,10 @@ src/context/CatalogContext.js  Stores, products, buildings, slots, couriers, fac
 src/context/AppContext.js      Cart, orders, wallet and saved locations from Supabase (with live updates)
 supabase/seed.sql              Original catalog and demo accounts (also run by the admin's "Reset catalog")
 tests/backend.test.mjs         Automated test of the whole backend (npm run test:backend)
+tests/storeHours.test.mjs      Unit tests: opening rule and revenue dates (npm test)
+src/components/QuickViewModal.js  Quick view of a product (bottom sheet on phones)
+src/hooks/useProductPurchase.js   Options, price, stock limit and add-to-cart (product page + quick view)
+src/screens/admin/AdminRevenueScreen.js  Admin revenue report (daily / monthly)
 src/screens/admin/             Admin panel screens
 src/utils/time.js           Opening hours, slot availability
 src/utils/helpers.js        Money format, delivery fee rules, dialogs
@@ -116,8 +130,12 @@ Called from the app with `supabase.rpc(...)`. Each one runs as a single transact
 | `top_up` | Simulated wallet top-up of $5, $10, $20 or $50 |
 | `admin_create_user`, `admin_update_user`, `admin_delete_user` | Admin account management (an admin can't delete themselves or remove their own admin role) |
 | `reset_catalog` | Admin: restores the original catalog from `supabase/seed.sql` |
+| `admin_revenue_day`, `admin_revenue_month` | Admin only: revenue of a campus day / month, per service (Cafeteria, Printing, Other), computed in SQL. Only **Delivered** orders count; revenue = what the student paid (items + delivery fee) |
+| `is_store_open`, `campus_day` | The opening rule and the campus date (Asia/Beirut), used by the order check and the revenue report |
 
-The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql` (run it once in **SQL Editor**).
+The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, and the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
+
+**Revenue, not profit:** products have no cost price, so the report shows revenue only. To add profit later: a `cost_price` column on `products`, and `place_order` saving each item's cost in the order (so past profit does not change when a cost changes).
 
 Store teams see only their stores' orders; couriers see only ready orders that nobody took yet, plus their own deliveries. Notification sounds (`assets/sounds/new-order.wav`, played with `expo-audio`) ring while the app is open.
 
@@ -137,10 +155,16 @@ Everyone who runs this project uses the **same** Supabase database, because the 
 
 ### Tests
 
-`tests/backend.test.mjs` checks 85 scenarios against the real database, through the same API the app uses: sign-up rules, sign-in, catalog, cart, ordering (stock, wallet, minimum order, two students buying the last item at the same time), cancelling and refunds, tracking, rating, wallet, saved locations, password change, live updates, admin actions, and every security rule (what a student, a teammate and a signed-out visitor can and cannot do). It creates its own test accounts and deletes them at the end.
+`tests/backend.test.mjs` checks more than 100 scenarios against the real database, through the same API the app uses: sign-up rules, sign-in, catalog, cart, ordering (stock, wallet, minimum order, two students buying the last item at the same time), cancelling and refunds, tracking, rating, wallet, saved locations, password change, live updates, admin actions, store open modes (refused when closed, at any hour when always open), the revenue report (matches the delivered orders, admin only), and every security rule (what a student, a teammate and a signed-out visitor can and cannot do). It creates its own test accounts and deletes them at the end.
 
 ```bash
 npm run test:backend
+```
+
+Unit tests of the opening rule (Beirut time, open modes, delivery slots) and of the revenue dates, without the database:
+
+```bash
+npm test
 ```
 
 ## Colors

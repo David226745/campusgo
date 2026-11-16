@@ -11,3 +11,10 @@ export function deliveryFeeFor(subtotal) {
 export function makeId(prefix) {
   return `${prefix}${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 10)}`;
 }
+
+// Service types used by the revenue report (stores.service_type / orders.service_type)
+export const SERVICES = {
+  cafeteria: 'Cafeteria',
+  printing: 'Printing',
+  other: 'Other',
+};
