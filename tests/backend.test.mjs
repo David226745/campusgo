@@ -342,23 +342,92 @@ await test('a cancelled order cannot be cancelled again', async () => {
   await refused(a.rpc('cancel_order', { p_order_id: rows[0].id }), 'no longer be cancelled');
 });
 
-section('11. Tracking and rating (takes about 20 seconds)');
-let tracked; // a fresh order, so its timing starts now
-await test('a new order starts as "Received"', async () => {
-  tracked = await ok(order(a, TEST_STORE, [line(cheap, 2)], 'cash'));
-  assert(tracked.status === 'Received', tracked.status);
+section('11. Dispatch: store team approves, courier delivers, then rating');
+// A store team account for the test store, and two couriers
+const team = client();
+const courier1 = client();
+const courier2 = client();
+const staffAccount = async (c, n, kind, teamId) => {
+  const s = { ...testStudent(n), fullName: `Test ${kind} ${n}` };
+  const id = await ok(
+    admin.rpc('admin_create_user', { p_email: s.email, p_password: s.password, p_full_name: s.fullName, p_student_id: s.studentId, p_faculty: 'Staff', p_phone: s.phone, p_role: 'staff' })
+  );
+  createdUsers.push(s.email);
+  await ok(admin.from('staff_assignments').insert({ user_id: id, kind, team: teamId }));
+  await signIn(c, s.email, s.password);
+  return { ...s, id };
+};
+let courierOne;
+await test('admin creates a store team account and two courier accounts', async () => {
+  await staffAccount(team, 4, 'store', TEST_STORE);
+  courierOne = await staffAccount(courier1, 5, 'courier', null);
+  await staffAccount(courier2, 6, 'courier', null);
 });
+await test('a student cannot give themselves a team', () => refused(a.from('staff_assignments').insert({ user_id: userA.id, kind: 'courier' })));
+let tracked;
+await test('a new order starts as "Received", without a courier, with the customer contact', async () => {
+  tracked = await ok(order(a, TEST_STORE, [line(cheap, 2)], 'cash'));
+  assert(tracked.status === 'Received' && !tracked.courier && !tracked.courier_id, `${tracked.status} / ${tracked.courier}`);
+  assert(tracked.team === TEST_STORE && tracked.customer_name, `team ${tracked.team}, customer ${tracked.customer_name}`);
+});
+await test('the store team sees the new order, couriers do not yet', async () => {
+  assert((await ok(team.from('orders').select('id').eq('id', tracked.id))).length === 1, 'team cannot see it');
+  assert((await ok(courier1.from('orders').select('id').eq('id', tracked.id))).length === 0, 'courier sees it too early');
+});
+await test('the store team does not see the orders of other stores', async () => {
+  const rows = await ok(team.from('orders').select('team'));
+  assert(rows.every((r) => r.team === TEST_STORE), 'sees other stores');
+});
+await test('a student cannot approve their own order', () => refused(a.rpc('store_update_order', { p_order_id: tracked.id, p_action: 'approve' }), 'not found'));
+await test('a student cannot act as a courier', () => refused(a.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'accept' }), 'Only a courier'));
 await test('the order cannot be rated before delivery', () => refused(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 5, p_comment: '' }), 'cannot be rated'));
-await test('status moves Received → Preparing → On the way → Delivered every 6 s', async () => {
-  await sleep(6500);
-  await ok(a.rpc('advance_orders'));
-  let o = await ok(a.from('orders').select('*').eq('id', tracked.id).single());
-  assert(o.status === 'Preparing', `after 6 s: ${o.status}`);
-  await sleep(12500);
-  await ok(a.rpc('advance_orders'));
-  o = await ok(a.from('orders').select('*').eq('id', tracked.id).single());
-  assert(o.status === 'Delivered', `after 19 s: ${o.status}`);
-  for (const s of ['Received', 'Preparing', 'On the way', 'Delivered']) assert(o.status_times[s], `no time for ${s}`);
+await test('store approves: "Confirmed", and it cannot be approved twice', async () => {
+  const o = await ok(team.rpc('store_update_order', { p_order_id: tracked.id, p_action: 'approve' }));
+  assert(o.status === 'Confirmed', o.status);
+  await refused(team.rpc('store_update_order', { p_order_id: tracked.id, p_action: 'approve' }), 'already');
+});
+await test('the student can no longer cancel a confirmed order', () => refused(a.rpc('cancel_order', { p_order_id: tracked.id }), 'no longer be cancelled'));
+await test('a courier cannot accept an order that is not ready', () => refused(courier1.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'accept' }), 'not ready'));
+await test('store marks it ready: couriers now see it', async () => {
+  const o = await ok(team.rpc('store_update_order', { p_order_id: tracked.id, p_action: 'ready' }));
+  assert(o.status === 'Ready', o.status);
+  assert((await ok(courier2.from('orders').select('id').eq('id', tracked.id))).length === 1, 'courier cannot see it');
+});
+await test('two couriers accept at the same time: only one gets the order', async () => {
+  const [r1, r2] = await Promise.all([
+    courier1.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'accept' }),
+    courier2.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'accept' }),
+  ]);
+  const wins = [r1, r2].filter((r) => !r.error);
+  assert(wins.length === 1, `${wins.length} couriers got it`);
+  assert(/already took/.test([r1, r2].find((r) => r.error).error.message), 'wrong error for the second courier');
+});
+await test('the student sees the assigned courier', async () => {
+  const o = await ok(a.from('orders').select('*').eq('id', tracked.id).single());
+  assert(o.status === 'Assigned' && o.courier && o.courier_phone, `${o.status} / ${o.courier}`);
+});
+await test('the other courier no longer sees it and cannot pick it up', async () => {
+  const o = await ok(a.from('orders').select('courier_id').eq('id', tracked.id).single());
+  const loser = o.courier_id === courierOne.id ? courier2 : courier1;
+  assert((await ok(loser.from('orders').select('id').eq('id', tracked.id))).length === 0, 'loser still sees it');
+  await refused(loser.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'pickup' }), 'not found');
+});
+await test('courier picks it up ("On the way") and delivers it', async () => {
+  const o0 = await ok(a.from('orders').select('courier_id').eq('id', tracked.id).single());
+  const winner = o0.courier_id === courierOne.id ? courier1 : courier2;
+  assert((await ok(winner.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'pickup' }))).status === 'On the way', 'pickup');
+  const o = await ok(winner.rpc('courier_update_order', { p_order_id: tracked.id, p_action: 'deliver' }));
+  assert(o.status === 'Delivered', o.status);
+  for (const s of ['Received', 'Confirmed', 'Ready', 'Assigned', 'On the way', 'Delivered']) assert(o.status_times[s], `no time for ${s}`);
+});
+await test('store rejects a new order: stock back and wallet refunded', async () => {
+  const o = await ok(order(a, TEST_STORE, [line(cheap, 2)]));
+  const stock = await stockOf(a, cheap.id);
+  const balance = await balanceOf(a, userA.id);
+  const r = await ok(team.rpc('store_update_order', { p_order_id: o.id, p_action: 'reject' }));
+  assert(r.status === 'Cancelled', r.status);
+  assert((await stockOf(a, cheap.id)) === stock + 2, 'stock not restored');
+  assert((await balanceOf(a, userA.id)) === balance + 2.5, 'not refunded');
 });
 await test('a delivered order cannot be cancelled', () => refused(a.rpc('cancel_order', { p_order_id: tracked.id }), 'no longer be cancelled'));
 await test('refuses a rating outside 1–5', () => refused(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 6, p_comment: '' }), '1 and 5'));

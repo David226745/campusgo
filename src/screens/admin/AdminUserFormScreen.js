@@ -1,17 +1,25 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import KeyboardScroll from '../../components/KeyboardScroll';
-import { ROLES, roleOf, useAuth } from '../../context/AuthContext';
+import { ACCOUNT_TYPES, roleOf, useAuth } from '../../context/AuthContext';
 import { useStyles } from '../../context/ThemeContext';
 import { AppButton, Card, Chip, FormInput } from '../../components/UI';
 import { EMAIL_DOMAIN } from '../auth/LoginScreen';
 import { useCatalog } from '../../context/CatalogContext';
 import { spacing } from '../../theme';
 
-// Add a new account, or edit an existing one (route param: email)
+const TYPE_INFO = {
+  student: { label: 'Student', icon: 'school' },
+  staff: { label: 'Staff', icon: 'briefcase' },
+  store: { label: 'Store team', icon: 'storefront' },
+  courier: { label: 'Courier', icon: 'bicycle' },
+  admin: { label: 'Admin', icon: 'shield-checkmark' },
+};
+
+// Add a new account, or edit an existing one (route params: email, or role for a new account)
 export default function AdminUserFormScreen({ route, navigation }) {
   const styles = useStyles(makeStyles);
-  const { faculties } = useCatalog(); // list stored in Supabase (settings table)
+  const { faculties, teams } = useCatalog(); // stored in Supabase (settings and stores tables)
   const { user, users, addUser, updateUserByEmail } = useAuth();
   const existing = route.params?.email ? users.find((u) => u.email === route.params.email) : null;
   const isMe = existing?.email === user.email;
@@ -20,13 +28,19 @@ export default function AdminUserFormScreen({ route, navigation }) {
     fullName: existing?.fullName || '',
     email: existing?.email || '',
     studentId: existing?.studentId || '',
-    faculty: existing?.faculty || '',
+    faculty: existing?.faculty || (route.params?.role ? 'Staff' : ''),
     phone: existing?.phone || '',
-    role: existing ? roleOf(existing) : 'student',
+    role: existing ? roleOf(existing) : route.params?.role || 'student',
+    team: existing?.duty?.team || teams[0]?.id || '',
     password: '',
   });
   const [errors, setErrors] = useState({});
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+  const isTeamRole = form.role === 'store' || form.role === 'courier';
+
+  // Store teams and couriers are university staff
+  const chooseRole = (role) =>
+    setForm((f) => ({ ...f, role, faculty: (role === 'store' || role === 'courier') && faculties.includes('Staff') ? 'Staff' : f.faculty }));
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: existing ? 'Edit account' : 'New account' });
@@ -41,6 +55,7 @@ export default function AdminUserFormScreen({ route, navigation }) {
       if (!/^\d{8}$/.test(form.studentId.trim())) e.studentId = 'ID must be exactly 8 digits.';
     }
     if (!form.faculty) e.faculty = 'Select a faculty (or Staff).';
+    if (form.role === 'store' && !form.team) e.team = 'Select the store team.';
     if (!/^(\+961)?\d{8}$/.test(form.phone.replace(/\s/g, ''))) e.phone = 'Enter a valid Lebanese number (8 digits).';
     // Password is required for a new account, optional when editing
     if (!existing || form.password) {
@@ -55,6 +70,7 @@ export default function AdminUserFormScreen({ route, navigation }) {
       faculty: form.faculty,
       phone: form.phone.replace(/\s/g, ''),
       role: form.role,
+      team: form.team,
       ...(form.password ? { password: form.password } : {}),
     };
     const err = existing
@@ -99,18 +115,37 @@ export default function AdminUserFormScreen({ route, navigation }) {
       <Card style={styles.block}>
         <Text style={styles.group}>Role</Text>
         <View style={styles.chips}>
-          {ROLES.map((r) => (
+          {ACCOUNT_TYPES.map((r) => (
             <Chip
               key={r}
-              label={r[0].toUpperCase() + r.slice(1)}
-              icon={r === 'admin' ? 'shield-checkmark' : r === 'staff' ? 'briefcase' : 'school'}
+              label={TYPE_INFO[r].label}
+              icon={TYPE_INFO[r].icon}
               selected={form.role === r}
               disabled={isMe && r !== 'admin'}
-              onPress={() => set('role')(r)}
+              onPress={() => chooseRole(r)}
             />
           ))}
         </View>
         {isMe ? <Text style={styles.hint}>You cannot remove your own admin role.</Text> : null}
+        {isTeamRole ? (
+          <Text style={styles.hint}>
+            {form.role === 'store'
+              ? 'Receives the orders of its store, approves them and marks them ready.'
+              : 'Gets notified when an order is ready, accepts it and delivers it.'}
+          </Text>
+        ) : null}
+
+        {form.role === 'store' ? (
+          <>
+            <Text style={[styles.group, { marginTop: spacing.md }]}>Store team</Text>
+            <View style={styles.chips}>
+              {teams.map((t) => (
+                <Chip key={t.id} label={t.name} icon={t.icon} selected={form.team === t.id} onPress={() => set('team')(t.id)} />
+              ))}
+            </View>
+            {errors.team ? <Text style={styles.error}>{errors.team}</Text> : null}
+          </>
+        ) : null}
 
         <Text style={[styles.group, { marginTop: spacing.md }]}>Faculty</Text>
         <View style={styles.chips}>

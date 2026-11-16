@@ -115,6 +115,7 @@ export function Badge({ label, tone = 'neutral' }) {
 export function statusTone(status) {
   if (status === 'Delivered') return 'success';
   if (status === 'Cancelled') return 'danger';
+  if (status === 'Received' || status === 'Ready') return 'warning'; // waiting for the store / a courier
   return 'info';
 }
 

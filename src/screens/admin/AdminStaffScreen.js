@@ -3,30 +3,34 @@ import { FlatList, StyleSheet, Text, TextInput, TouchableHighlight, TouchableOpa
 import { Ionicons } from '@expo/vector-icons';
 import { roleOf, useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
+import { useOrderBoard } from '../../context/OrderBoardContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
-import { AppButton, Badge, Chip, EmptyState } from '../../components/UI';
+import { Badge, Chip, EmptyState } from '../../components/UI';
 import HeaderButton from '../../components/HeaderButton';
 import { useDialog } from '../../context/DialogContext';
 import { radius, shadow, spacing } from '../../theme';
 
-const ROLE_FILTERS = ['all', 'student', 'staff', 'admin'];
-const ROLE_TONE = { admin: 'warning', staff: 'info', student: 'neutral' };
+const ROLE_FILTERS = ['all', 'student', 'staff', 'store', 'courier', 'admin'];
+const ROLE_TONE = { admin: 'warning', staff: 'info', store: 'success', courier: 'success', student: 'neutral' };
+const ROLE_LABEL = { store: 'store team' };
 
 export default function AdminStaffScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { user, users, deleteUser } = useAuth();
-  const { couriers, addCourier, removeCourier } = useCatalog();
+  const { teams } = useCatalog();
+  const { orders } = useOrderBoard();
   const [tab, setTab] = useState('accounts'); // 'accounts' | 'couriers'
   const [roleFilter, setRoleFilter] = useState('all');
   const [query, setQuery] = useState('');
-  const [courierName, setCourierName] = useState('');
-  const [courierError, setCourierError] = useState('');
+  const couriers = users.filter((u) => roleOf(u) === 'courier');
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => (tab === 'accounts' ? <HeaderButton onPress={() => navigation.navigate('AdminUserForm')} /> : null),
+      headerRight: () => (
+        <HeaderButton onPress={() => navigation.navigate('AdminUserForm', tab === 'couriers' ? { role: 'courier' } : undefined)} />
+      ),
     });
   }, [navigation, tab]);
 
@@ -52,19 +56,6 @@ export default function AdminStaffScreen({ navigation }) {
       },
     ]);
 
-  const onAddCourier = () => {
-    if (courierName.trim().length < 2) return setCourierError('Enter the courier name.');
-    if (!addCourier(courierName)) return setCourierError('This courier already exists.');
-    setCourierName('');
-    setCourierError('');
-  };
-
-  const onRemoveCourier = (name) =>
-    showDialog('Remove courier?', `${name} will no longer be assigned to new orders.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => removeCourier(name) },
-    ]);
-
   // Segmented control: two halves of one rounded bar (each half has flex: 1)
   const tabs = (
     <View style={styles.segment}>
@@ -79,38 +70,47 @@ export default function AdminStaffScreen({ navigation }) {
         style={styles.screen}
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 32 }}
         data={couriers}
-        keyExtractor={(n) => n}
-        keyboardShouldPersistTaps="handled"
+        keyExtractor={(u) => u.email}
         ListHeaderComponent={
           <View>
             {tabs}
-            <Text style={styles.hint}>Delivery staff. A courier is picked at random for each new order.</Text>
-            <View style={styles.addRow}>
-              <TextInput
-                style={[styles.input, courierError && { borderColor: colors.danger }]}
-                placeholder="Courier name (e.g. Nadim B.)"
-                placeholderTextColor={colors.muted}
-                value={courierName}
-                onChangeText={setCourierName}
-                onSubmitEditing={onAddCourier}
-              />
-              <AppButton title="Add" icon="add" onPress={onAddCourier} style={{ paddingVertical: 12, paddingHorizontal: spacing.lg }} />
-            </View>
-            {courierError ? <Text style={styles.error}>{courierError}</Text> : null}
+            <Text style={styles.hint}>
+              Courier accounts get a sound when an order is ready, accept it, pick it up at the store and deliver it. Tap + to add one.
+            </Text>
           </View>
         }
-        ListEmptyComponent={<EmptyState icon="bicycle-outline" title="No couriers" message="Orders will use a generic courier name." />}
-        renderItem={({ item }) => (
-          <View style={styles.row}>
-            <View style={[styles.avatar, { backgroundColor: colors.secondary }]}>
-              <Ionicons name="bicycle" size={20} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.name, { flex: 1 }]}>{item}</Text>
-            <TouchableOpacity onPress={() => onRemoveCourier(item)} hitSlop={8} style={styles.trash}>
-              <Ionicons name="trash" size={18} color={colors.danger} />
-            </TouchableOpacity>
-          </View>
-        )}
+        ListEmptyComponent={<EmptyState icon="bicycle-outline" title="No couriers" message="Add a courier account so ready orders can be delivered." />}
+        renderItem={({ item }) => {
+          const active = orders.filter((o) => o.courierId === item.id && (o.status === 'Assigned' || o.status === 'On the way'));
+          return (
+            <TouchableHighlight
+              style={styles.rowTouch}
+              underlayColor={colors.surfaceMuted}
+              onPress={() => navigation.navigate('AdminUserForm', { email: item.email })}
+            >
+              <View style={styles.rowInner}>
+                <View style={[styles.avatar, { backgroundColor: colors.secondary }]}>
+                  <Ionicons name="bicycle" size={20} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.name}>{item.fullName}</Text>
+                  <Text style={styles.muted}>
+                    {item.phone} · {item.email}
+                  </Text>
+                  <View style={{ marginTop: 6 }}>
+                    <Badge
+                      label={active.length ? `Delivering ${active.map((o) => `#${o.id}`).join(', ')}` : 'Available'}
+                      tone={active.length ? 'info' : 'success'}
+                    />
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => onDeleteUser(item)} hitSlop={8} style={styles.trash}>
+                  <Ionicons name="trash" size={18} color={colors.danger} />
+                </TouchableOpacity>
+              </View>
+            </TouchableHighlight>
+          );
+        }}
       />
     );
   }
@@ -137,9 +137,10 @@ export default function AdminStaffScreen({ navigation }) {
             />
           </View>
           <View style={styles.filters}>
-            {ROLE_FILTERS.map((r) => (
-              <Chip key={r} label={r === 'all' ? 'All' : r[0].toUpperCase() + r.slice(1)} selected={roleFilter === r} onPress={() => setRoleFilter(r)} />
-            ))}
+            {ROLE_FILTERS.map((r) => {
+              const label = r === 'all' ? 'All' : ROLE_LABEL[r] || r;
+              return <Chip key={r} label={label[0].toUpperCase() + label.slice(1)} selected={roleFilter === r} onPress={() => setRoleFilter(r)} />;
+            })}
           </View>
         </View>
       }
@@ -168,7 +169,10 @@ export default function AdminStaffScreen({ navigation }) {
                   {item.email} · {item.studentId}
                 </Text>
                 <View style={{ marginTop: 6 }}>
-                  <Badge label={role} tone={ROLE_TONE[role]} />
+                  <Badge
+                    label={role === 'store' ? `${teams.find((t) => t.id === item.duty?.team)?.name || 'Store'} team` : role}
+                    tone={ROLE_TONE[role]}
+                  />
                 </View>
               </View>
               {!isMe ? (
@@ -205,19 +209,6 @@ const makeStyles = (colors) =>
     segmentActive: { backgroundColor: colors.primary },
     segmentText: { marginLeft: 6, fontWeight: '800', fontSize: 14, color: colors.muted },
     hint: { color: colors.muted, fontSize: 13, marginBottom: spacing.md },
-    addRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', marginBottom: spacing.sm },
-    input: {
-      flex: 1,
-      backgroundColor: colors.card,
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      borderRadius: radius.pill,
-      paddingHorizontal: 18,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.text,
-    },
-    error: { color: colors.danger, fontSize: 13, fontWeight: '600', marginBottom: spacing.sm },
     search: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -229,15 +220,6 @@ const makeStyles = (colors) =>
     },
     searchInput: { flex: 1, paddingVertical: 13, paddingHorizontal: 10, fontSize: 15, color: colors.text },
     filters: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: colors.card,
-      borderRadius: radius.lg,
-      padding: spacing.md,
-      marginBottom: spacing.md,
-      ...shadow(colors),
-    },
     rowTouch: { backgroundColor: colors.card, borderRadius: radius.lg, marginBottom: spacing.md, ...shadow(colors) },
     rowInner: { flexDirection: 'row', alignItems: 'center', padding: spacing.md },
     avatar: {

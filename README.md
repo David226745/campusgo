@@ -27,6 +27,8 @@ Scan the QR code with **Expo Go** on your phone, or press `a` for an Android emu
 Demo accounts:
 - Student: `demo@ua.edu.lb` / `campus123` (or create a new account)
 - Admin: `admin@ua.edu.lb` / `admin1234` (opens the admin panel)
+- Store teams: `cafeteria@ua.edu.lb` / `cafe1234` (Cafeteria + Coffee Corner), `bookstore@ua.edu.lb` / `books1234`, `printing@ua.edu.lb` / `print1234`
+- Courier: `courier@ua.edu.lb` / `courier1234`
 
 ## Demo clock
 
@@ -62,11 +64,14 @@ src/screens/                All screens
 | Store menu / Product | Grouped by category, options + quantity, out-of-stock can't be added, cart = one store only |
 | Printing | B&W $0.05/page, color $0.25/page, staple +$0.10, spiral +$1.50 (per copy); max 200 printed pages per order |
 | Cart / Checkout | Min order $2, delivery $0.50 (free from $10), building + room required, past / too-close slots disabled, wallet refused if balance too low |
-| Tracking | Received → Preparing → On the way → Delivered, each step with its time; the timer runs app-wide in `AppContext` (`useEffect` + cleanup) so orders progress even off-screen; cancel only while "Received" (wallet refunded), 1–5 star rating |
+| Tracking | Order placed → Order confirmed → Ready – waiting for courier → Courier assigned → On the way → Delivered, each step with its time, updated live as the store and the courier act; the courier's name and phone appear once assigned; cancel only until the store confirms (wallet refunded), 1–5 star rating |
+| Store team (Orders tab) | New orders ring a sound. **Approve** → the button becomes **Mark as ready** → couriers are notified. **Reject** refunds the student and puts the stock back. The Cafeteria team also receives the Coffee Corner's orders |
+| Courier (Deliveries tab) | Ready orders ring a sound. **Accept order** (first courier wins) → go to the store → **Picked up** → **Delivered** at the building and room |
+| Admin – Orders | Every order live, with a sound for each new order: counts per stage, filter per store team, the courier who took each order; the admin can approve / mark ready on behalf of a store |
 | Orders / Profile / Wallet | Filter by store/status, reorder, edit profile, saved locations, simulated top-up, transactions list |
 | Admin – Stores | Add / edit / delete stores (name, category, cover photo address, icon, color, prep time, hours, days); the Printing Office can be edited but not deleted |
 | Admin – Products | Add / edit / delete products per store (with an optional photo address), in-stock switch |
-| Admin – Staff | Accounts: add, edit (role, faculty, phone, password), delete; Couriers: add / remove |
+| Admin – Staff | Accounts: add, edit (type: student, staff, store team, courier, admin; faculty, phone, password), delete; Couriers: courier accounts and what each is delivering |
 | Admin – Settings | Overview counts, reset catalog to the original data, log out |
 
 See [USER_GUIDE.md](USER_GUIDE.md) for the step-by-step user guide.
@@ -84,7 +89,8 @@ The connection settings are in `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBL
 | `profiles` | One row per account: name, email, 8-digit ID, faculty, phone, role (student / staff / admin), wallet balance. Linked to the Supabase Auth user, which holds the (hashed) password. |
 | `stores`, `products` | The catalog. `products.stock` is the available quantity. Deleting a store deletes its products. |
 | `buildings`, `delivery_slots`, `couriers`, `settings` | Delivery locations, class-break slots, delivery staff, printing prices |
-| `orders` | Orders with their items, totals, delivery place and time, status and the time of each status |
+| `orders` | Orders with their items, totals, delivery place and time, status and the time of each status, store team, customer contact, and the courier who accepted it |
+| `staff_assignments` | Which accounts are a store team (`kind = 'store'`, `team`) or a courier (`kind = 'courier'`). `stores.team` groups stores under one team (Coffee Corner → `cafeteria`) |
 | `wallet_transactions` | Top-ups, payments and refunds |
 | `saved_locations` | Each user's saved classrooms |
 
@@ -102,15 +108,18 @@ Called from the app with `supabase.rpc(...)`. Each one runs as a single transact
 | Function | What it does |
 |---|---|
 | `register_user` | Sign-up: checks the `@ua.edu.lb` email, 8-digit ID, phone and password, refuses duplicates, creates the account with a $20 welcome credit. No confirmation email is sent. |
-| `place_order` | Checks and locks the stock (two students can't buy the same last item), checks the minimum order and the wallet, takes the stock, charges the wallet, picks a courier, saves the order |
+| `place_order` | Checks and locks the stock (two students can't buy the same last item), checks the minimum order and the wallet, takes the stock, charges the wallet, saves the order as "Received" for its store team |
 | `cancel_order` | Only while "Received": puts the stock back and refunds the wallet |
-| `advance_orders` | Simulated tracking: moves the user's orders to the next status every 6 seconds; the app calls it every 2 seconds while an order is in progress |
+| `store_update_order` | Store team (or admin): `approve` (Received → Confirmed), `ready` (Confirmed → Ready), `reject` (Received → Cancelled, stock back, refund) |
+| `courier_update_order` | Courier: `accept` a Ready order (locked, so only one courier gets it), `pickup` (→ On the way), `deliver` (→ Delivered) |
 | `rate_order` | 1–5 stars and a comment, once, after delivery |
 | `top_up` | Simulated wallet top-up of $5, $10, $20 or $50 |
 | `admin_create_user`, `admin_update_user`, `admin_delete_user` | Admin account management (an admin can't delete themselves or remove their own admin role) |
 | `reset_catalog` | Admin: restores the original catalog from `supabase/seed.sql` |
 
-The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**.
+The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql` (run it once in **SQL Editor**).
+
+Store teams see only their stores' orders; couriers see only ready orders that nobody took yet, plus their own deliveries. Notification sounds (`assets/sounds/new-order.wav`, played with `expo-audio`) ring while the app is open.
 
 ### Everything is in Supabase
 

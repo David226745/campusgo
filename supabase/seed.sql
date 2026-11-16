@@ -12,6 +12,8 @@ begin
     ('bookstore', 'Bookstore & Stationery', 'Stationery', 'Notebooks, pens, calculators and study supplies.', 'book', '#2E7D6B', 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=800&q=70&auto=format&fit=crop', 10, '{1,2,3,4,5}', '08:00', '16:00', 3),
     ('printing', 'Printing Office', 'Printing', 'Print, scan, laminate and bind your documents.', 'print', '#4A5BC4', 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop', 20, '{1,2,3,4,5}', '08:00', '16:30', 4)
   on conflict (id) do update set name = excluded.name, category = excluded.category, description = excluded.description, icon = excluded.icon, color = excluded.color, cover = excluded.cover, prep_time = excluded.prep_time, open_days = excluded.open_days, open = excluded.open, close = excluded.close, sort_order = excluded.sort_order;
+  -- one team (one staff account) for the Cafeteria and the Coffee Corner
+  update public.stores set team = 'cafeteria' where id in ('cafeteria', 'coffee');
 
   insert into public.products (id, store_id, category, name, emoji, image, price, stock, description, options) values
     ('p1', 'cafeteria', 'Sandwiches', 'Chicken Sub', '🥖', 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=800&q=70&auto=format&fit=crop', 4.5, 5, 'Grilled chicken, garlic sauce, pickles and fries.', '[{"name":"Size","multiple":false,"choices":[{"label":"Regular","price":0},{"label":"Large","price":1.5}]},{"name":"Extras","multiple":true,"choices":[{"label":"Cheese","price":0.5},{"label":"Extra garlic","price":0.25}]}]'::jsonb),

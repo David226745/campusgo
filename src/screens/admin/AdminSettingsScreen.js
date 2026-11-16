@@ -2,8 +2,9 @@ import AppearanceToggle from '../../components/AppearanceToggle';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../../context/AuthContext';
+import { roleOf, useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
+import { useOrderBoard } from '../../context/OrderBoardContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
 import { AppButton, SectionTitle } from '../../components/UI';
 import { useDialog } from '../../context/DialogContext';
@@ -15,17 +16,18 @@ export default function AdminSettingsScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { user, users, logout } = useAuth();
-  const { stores, products, couriers, resetCatalog } = useCatalog();
+  const { stores, products, resetCatalog } = useCatalog();
+  const { ring } = useOrderBoard();
 
   const stats = [
     { icon: 'storefront', label: 'Stores', value: stores.length, tint: colors.text },
     { icon: 'fast-food', label: 'Products', value: products.length, tint: colors.success },
     { icon: 'people', label: 'Accounts', value: users.length, tint: colors.warning },
-    { icon: 'bicycle', label: 'Couriers', value: couriers.length, tint: colors.danger },
+    { icon: 'bicycle', label: 'Couriers', value: users.filter((u) => roleOf(u) === 'courier').length, tint: colors.danger },
   ];
 
   const onReset = () =>
-    showDialog('Reset catalog?', 'Stores, products and couriers go back to the original mock data. Accounts are not affected.', [
+    showDialog('Reset catalog?', 'Stores and products go back to the original mock data. Accounts and orders are not affected.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Reset', style: 'destructive', onPress: resetCatalog },
     ]);
@@ -64,6 +66,10 @@ export default function AdminSettingsScreen() {
       </View>
 
 
+      <SectionTitle>Notifications</SectionTitle>
+      <Text style={styles.hint}>A sound plays on the Orders tab whenever any store receives a new order.</Text>
+      <AppButton title="Test notification sound" variant="outline" icon="volume-high" onPress={ring} />
+
       <SectionTitle>Appearance</SectionTitle>
       <AppearanceToggle />
       <SectionTitle>Database</SectionTitle>
@@ -90,4 +96,5 @@ const makeStyles = (colors) =>
     statIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
     statValue: { fontSize: 28, fontWeight: '900', color: colors.text, marginTop: spacing.sm },
     statLabel: { fontSize: 13, color: colors.muted, fontWeight: '700' },
+    hint: { color: colors.muted, fontSize: 13, marginBottom: spacing.md, lineHeight: 19 },
   });
