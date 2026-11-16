@@ -131,7 +131,7 @@ export default function CartScreen({ navigation }) {
               <View style={styles.divider} />
               <Row label="Total" value={money(total)} bold />
               {belowMin ? <Text style={styles.warn}>Minimum order is {money(MIN_ORDER)}.</Text> : null}
-              {!open ? <Text style={styles.warn}>{store.name} is closed. You can't order right now.</Text> : null}
+              {!open ? <Text style={styles.warn}>{store.name} is closed. You can&apos;t order right now.</Text> : null}
               {stockProblems.map((p) => (
                 <Text key={p.id} style={styles.warn}>
                   {p.name}: you asked for {p.wanted}, only {p.available} available.

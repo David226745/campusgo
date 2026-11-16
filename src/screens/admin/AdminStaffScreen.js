@@ -144,7 +144,7 @@ export default function AdminStaffScreen({ navigation }) {
           </View>
         </View>
       }
-      ListEmptyComponent={<Text style={[styles.hint, { textAlign: 'center' }]}>No accounts match.</Text>}
+      ListEmptyComponent={<EmptyState icon="search-outline" title="No accounts match" message="Try another search or role." />}
       renderItem={({ item }) => {
         const role = roleOf(item);
         const initials = item.fullName.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import KeyboardScroll from '../components/KeyboardScroll';
 import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
@@ -7,11 +8,34 @@ import { AppButton, Badge, Card, Chip, FormInput } from '../components/UI';
 import { useApp } from '../context/AppContext';
 import { isStoreOpen } from '../utils/time';
 import { money } from '../utils/helpers';
+import { countPdfPages } from '../utils/pdfPages';
 import { useDialog } from '../context/DialogContext';
 import { radius, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-const SAMPLE_FILES = ['Lecture_Notes_Ch3.pdf', 'Lab_Report_Final.docx', 'Project_Presentation.pptx', 'CV_2026.pdf', 'Assignment_2.pdf'];
+// Files the Printing Office can print
+const FILE_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'image/*',
+];
+const MAX_FILE_MB = 25;
+
+// "2.4 MB", "830 KB"
+const fileSize = (bytes) => (!bytes ? '' : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+// Icon that matches the kind of file
+function fileIcon(name = '') {
+  const ext = name.split('.').pop().toLowerCase();
+  if (ext === 'pdf') return 'document-text';
+  if (['doc', 'docx'].includes(ext)) return 'document';
+  if (['ppt', 'pptx'].includes(ext)) return 'easel';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].includes(ext)) return 'image';
+  return 'document-attach';
+}
 
 export default function PrintingScreen({ navigation }) {
   const showDialog = useDialog();
@@ -21,7 +45,9 @@ export default function PrintingScreen({ navigation }) {
   const PRICES = catalog.printPrices;
   const STORE = catalog.getStore('printing'); // protected: the admin can edit it but not delete it
   const { addToCart, cart } = useApp();
-  const [docName, setDocName] = useState('');
+  const [file, setFile] = useState(null); // { name, size, uri, mimeType } of the chosen file
+  const [reading, setReading] = useState(false); // counting the pages of a PDF
+  const [detectedPages, setDetectedPages] = useState(0);
   const [pages, setPages] = useState('');
   const [copies, setCopies] = useState('1');
   const [color, setColor] = useState('bw');
@@ -41,16 +67,43 @@ export default function PrintingScreen({ navigation }) {
   // Pages already in the cart from other print jobs (max 200 pages per order)
   const pagesInCart = cart.storeId === 'printing' ? cart.items.reduce((s, i) => s + (i.printPages || 0), 0) : 0;
 
-  // Simulated upload: picks a sample file and a page count
-  const simulateUpload = () => {
-    const file = SAMPLE_FILES[Math.floor(Math.random() * SAMPLE_FILES.length)];
-    setDocName(file);
-    setPages(String(5 + Math.floor(Math.random() * 40)));
+  // Opens the phone's (or computer's) file picker
+  const chooseFile = async () => {
+    const result = await DocumentPicker.getDocumentAsync({ type: FILE_TYPES, multiple: false, copyToCacheDirectory: true });
+    if (result.canceled || !result.assets?.length) return;
+    const asset = result.assets[0];
+    if (asset.size && asset.size > MAX_FILE_MB * 1024 * 1024) {
+      setErrors((e) => ({ ...e, file: `This file is too big (${fileSize(asset.size)}). The maximum is ${MAX_FILE_MB} MB.` }));
+      return;
+    }
+    setFile({ name: asset.name, size: asset.size, uri: asset.uri, mimeType: asset.mimeType });
+    setErrors((e) => ({ ...e, file: undefined }));
+    setDetectedPages(0);
+
+    // PDF: read the number of pages from the file
+    const isPdf = asset.mimeType === 'application/pdf' || /\.pdf$/i.test(asset.name);
+    const isImage = (asset.mimeType || '').startsWith('image/');
+    if (isImage) setPages('1');
+    if (isPdf) {
+      setReading(true);
+      const n = await countPdfPages(asset.uri);
+      setReading(false);
+      if (n > 0) {
+        setDetectedPages(n);
+        setPages(String(n));
+      }
+    }
+  };
+
+  const removeFile = () => {
+    setFile(null);
+    setDetectedPages(0);
+    setPages('');
   };
 
   const validate = () => {
     const e = {};
-    if (!docName.trim()) e.docName = 'Upload or name your document.';
+    if (!file) e.file = 'Choose the file to print.';
     if (!/^\d+$/.test(pages) || nPages <= 0) e.pages = 'Number of pages must be greater than 0.';
     if (!/^\d+$/.test(copies) || nCopies <= 0) e.copies = 'Number of copies must be greater than 0.';
     if (!e.pages && !e.copies && nPages * nCopies + pagesInCart > PRICES.maxPages) {
@@ -67,9 +120,9 @@ export default function PrintingScreen({ navigation }) {
     const item = {
       key: `print-${Date.now()}`,
       productId: 'print-job',
-      name: docName.trim(),
+      name: file.name,
       emoji: '🖨️',
-      details: `${nPages} pages × ${nCopies} ${nCopies > 1 ? 'copies' : 'copy'} · ${label}`,
+      details: `${nPages} ${nPages > 1 ? 'pages' : 'page'} × ${nCopies} ${nCopies > 1 ? 'copies' : 'copy'} · ${label}${file.size ? ` · ${fileSize(file.size)}` : ''}`,
       unitPrice: +total.toFixed(2),
       qty: 1,
       fixedQty: true,
@@ -84,7 +137,8 @@ export default function PrintingScreen({ navigation }) {
       );
       return;
     }
-    setDocName('');
+    setFile(null);
+    setDetectedPages(0);
     setPages('');
     setCopies('1');
     setErrors({});
@@ -110,21 +164,43 @@ export default function PrintingScreen({ navigation }) {
 
       <Card style={styles.block}>
         <Text style={styles.step}>1 · Document</Text>
-        <TouchableOpacity style={[styles.upload, errors.docName && { borderColor: colors.danger }]} activeOpacity={0.7} onPress={simulateUpload}>
-          <Ionicons name={docName ? 'document-attach' : 'cloud-upload-outline'} size={28} color={colors.text} />
-          <Text style={styles.uploadText} numberOfLines={1}>
-            {docName || 'Tap to choose a file'}
-          </Text>
-          <Text style={styles.uploadHint}>{docName ? 'Tap to pick another file' : 'Simulated upload'}</Text>
-        </TouchableOpacity>
-        <FormInput
-          placeholder="…or type the document name"
-          icon="create-outline"
-          value={docName}
-          onChangeText={setDocName}
-          error={errors.docName}
-          style={{ marginTop: spacing.md }}
-        />
+        {file ? (
+          // the chosen file: icon, name, size, page count
+          <View style={styles.fileRow}>
+            <View style={styles.fileIcon}>
+              <Ionicons name={fileIcon(file.name)} size={24} color={colors.onPrimary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fileName} numberOfLines={2}>
+                {file.name}
+              </Text>
+              <Text style={styles.uploadHint}>
+                {[fileSize(file.size), reading ? 'Counting pages…' : detectedPages ? `${detectedPages} pages found` : null].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            {reading ? <ActivityIndicator color={colors.primary} style={{ marginRight: spacing.sm }} /> : null}
+            <TouchableOpacity onPress={chooseFile} style={styles.fileAction} accessibilityRole="button" accessibilityLabel="Choose another file" hitSlop={6}>
+              <Ionicons name="swap-horizontal" size={18} color={colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={removeFile} style={styles.fileAction} accessibilityRole="button" accessibilityLabel="Remove file" hitSlop={6}>
+              <Ionicons name="close" size={18} color={colors.danger} />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={[styles.upload, errors.file && { borderColor: colors.danger }]}
+            activeOpacity={0.7}
+            onPress={chooseFile}
+            accessibilityRole="button"
+            accessibilityLabel="Choose a file to print"
+          >
+            <Ionicons name="cloud-upload-outline" size={28} color={colors.primary} />
+            <Text style={styles.uploadText}>Choose a file</Text>
+            <Text style={styles.uploadHint}>PDF, Word, PowerPoint or image · up to {MAX_FILE_MB} MB</Text>
+          </TouchableOpacity>
+        )}
+        {errors.file ? <Text style={styles.error}>{errors.file}</Text> : null}
+        <View style={{ height: spacing.md }} />
         {/* two inputs side by side */}
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <FormInput label="Pages" placeholder="e.g. 12" value={pages} onChangeText={setPages} keyboardType="number-pad" error={errors.pages} style={{ flex: 1, marginBottom: 0 }} />
@@ -206,6 +282,18 @@ const makeStyles = (colors) =>
     },
     uploadText: { marginTop: 6, color: colors.text, fontWeight: '800', fontSize: 15 },
     uploadHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
+    fileRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.primaryLight,
+      borderRadius: radius.md,
+      padding: spacing.md,
+    },
+    fileIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
+    fileName: { color: colors.text, fontWeight: '800', fontSize: 15 },
+    fileAction: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+    error: { color: colors.danger, fontSize: 13, marginTop: 6, fontWeight: '600' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm },
     priceCard: { backgroundColor: colors.secondary, borderRadius: radius.lg, padding: spacing.xl, marginTop: spacing.lg },
     priceTitle: { fontSize: 17, fontWeight: '800', color: '#FFFFFF', marginBottom: spacing.md },

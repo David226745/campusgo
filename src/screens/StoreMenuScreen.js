@@ -60,10 +60,13 @@ export default function StoreMenuScreen({ route, navigation }) {
       {!open ? (
         <View style={styles.closed}>
           <Ionicons name="moon" size={18} color={colors.danger} />
-          <Text style={styles.closedText}>
-            This store is closed right now. You can browse the menu, but orders are unavailable until it opens at{' '}
-            <Text style={{ fontWeight: '800' }}>{store.open}</Text>.
-          </Text>
+          {store.openMode === 'always_closed' ? (
+            <Text style={styles.closedText}>This store is closed for now. You can browse the menu, but it is not taking orders.</Text>
+          ) : (
+            <Text style={styles.closedText}>
+              This store is closed right now. You can browse the menu, but orders are unavailable until it opens ({storeHoursLabel(store)}).
+            </Text>
+          )}
         </View>
       ) : null}
 
@@ -153,7 +156,7 @@ function ProductCard({ product, onPress }) {
           {product.name}
         </Text>
         {/* few items left: shown in orange to stand out */}
-        <Text style={[styles.stock, inStock && available <= 5 && { color: colors.text }]}>
+        <Text style={[styles.stock, inStock && available <= 5 && { color: colors.warning }]}>
           {inStock ? (available <= 5 ? `Only ${available} left` : `${available} available`) : 'None available'}
         </Text>
         <View style={styles.priceRow}>
@@ -175,7 +178,7 @@ const makeStyles = (colors) =>
     coverOverlay: {
       flex: 1,
       borderRadius: radius.lg,
-      backgroundColor: 'rgba(0,0,0,0.45)',
+      backgroundColor: colors.overlay,
       padding: spacing.lg,
       justifyContent: 'flex-end',
     },

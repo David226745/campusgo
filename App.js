@@ -14,6 +14,7 @@ import { CatalogProvider, useCatalog } from './src/context/CatalogContext';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { OrderBoardProvider, useOrderBoard } from './src/context/OrderBoardContext';
 import WelcomeSplash from './src/components/WelcomeSplash';
+import AppSkeleton from './src/components/AppSkeleton';
 import AppHeader from './src/components/AppHeader';
 import CartButton from './src/components/CartButton';
 
@@ -48,6 +49,7 @@ import StaffProfileScreen from './src/screens/staff/StaffProfileScreen';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MIN_SPLASH_MS = 1800; // show the welcome screen at least this long
+const MIN_SKELETON_MS = 900; // after signing in, show the skeleton screen at least this long
 
 const RootStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -71,7 +73,8 @@ function useStackOptions() {
   return useMemo(
     () => ({
       header: (props) => <AppHeader {...props} />,
-      contentStyle: { backgroundColor: colors.bg },
+      // on tablets and computers the screens stay a comfortable reading width, centered
+      contentStyle: { backgroundColor: colors.bg, width: '100%', maxWidth: 760, alignSelf: 'center' },
     }),
     [colors]
   );
@@ -292,16 +295,37 @@ function RootNavigator() {
   const options = useStackOptions();
   const [minTimePassed, setMinTimePassed] = useState(false);
 
+  const [skeletonDoneFor, setSkeletonDoneFor] = useState(null); // id of the user whose skeleton was shown long enough
+
   useEffect(() => {
     const timer = setTimeout(() => setMinTimePassed(true), MIN_SPLASH_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  if (!minTimePassed || loading || !catalogReady || (user && !loaded)) {
+  // Each sign-in starts the skeleton timer again
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const timer = setTimeout(() => setSkeletonDoneFor(user.id), MIN_SKELETON_MS);
+    return () => clearTimeout(timer);
+  }, [user?.id]);
+
+  // App start: logo splash
+  if (!minTimePassed || loading || !catalogReady) {
     return <WelcomeSplash />;
   }
 
   const role = roleOf(user);
+
+  // Just signed in: skeleton of the app while the account's data downloads
+  if (user && (!loaded || skeletonDoneFor !== user.id)) {
+    return role === 'admin' ? (
+      <AppSkeleton variant="list" tabs={5} />
+    ) : role === 'store' || role === 'courier' ? (
+      <AppSkeleton variant="list" tabs={2} />
+    ) : (
+      <AppSkeleton variant="home" tabs={5} />
+    );
+  }
 
   return (
     <RootStack.Navigator screenOptions={options}>

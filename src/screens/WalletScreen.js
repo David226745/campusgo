@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
-import { AppButton, SectionTitle } from '../components/UI';
+import { AppButton, EmptyState, SectionTitle } from '../components/UI';
 import { formatDate } from '../utils/time';
 import { money } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
@@ -53,7 +53,15 @@ export default function WalletScreen() {
         {AMOUNTS.map((a) => {
           const selected = amount === a;
           return (
-            <TouchableOpacity key={a} style={[styles.amount, selected && styles.amountSelected]} activeOpacity={0.75} onPress={() => setAmount(a)}>
+            <TouchableOpacity
+              key={a}
+              style={[styles.amount, selected && styles.amountSelected]}
+              activeOpacity={0.75}
+              onPress={() => setAmount(a)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`${a} dollars`}
+            >
               <Text style={[styles.amountText, selected && { color: colors.onPrimary }]}>${a}</Text>
             </TouchableOpacity>
           );
@@ -72,7 +80,7 @@ export default function WalletScreen() {
       data={wallet.transactions}
       keyExtractor={(t) => t.id}
       ListHeaderComponent={header}
-      ListEmptyComponent={<Text style={styles.muted}>No transactions yet.</Text>}
+      ListEmptyComponent={<EmptyState icon="swap-vertical-outline" title="No transactions yet" message="Top-ups, payments and refunds will appear here." />}
       renderItem={({ item }) => {
         const credit = item.type === 'credit';
         return (

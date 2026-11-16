@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Animated, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
@@ -12,8 +12,9 @@ function useUI() {
   return { colors, styles };
 }
 
-// Pill-shaped button built with TouchableOpacity (dims when pressed)
-export function AppButton({ title, onPress, variant = 'primary', disabled, icon, style }) {
+// Pill-shaped button built with TouchableOpacity (dims when pressed).
+// `loading` shows a spinner and blocks taps (e.g. while an order is being placed).
+export function AppButton({ title, onPress, variant = 'primary', disabled, loading, icon, style }) {
   const { colors, styles } = useUI();
   const variants = {
     primary: { bg: colors.primary, border: colors.primary, text: colors.onPrimary },
@@ -22,39 +23,57 @@ export function AppButton({ title, onPress, variant = 'primary', disabled, icon,
     danger: { bg: colors.dangerLight, border: colors.dangerLight, text: colors.danger },
   };
   const v = variants[variant];
+  const off = disabled || loading;
   return (
     <TouchableOpacity
       onPress={onPress}
-      disabled={disabled}
+      disabled={off}
       activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!off, busy: !!loading }}
       // array of styles: base style + dynamic colors + optional overrides
-      style={[styles.button, { backgroundColor: v.bg, borderColor: v.border }, disabled && styles.disabled, style]}
+      style={[styles.button, { backgroundColor: v.bg, borderColor: v.border }, disabled && !loading && styles.disabled, style]}
     >
-      {icon ? <Ionicons name={icon} size={18} color={v.text} style={{ marginRight: 8 }} /> : null}
-      <Text style={[styles.buttonText, { color: v.text }]}>{title}</Text>
+      {loading ? (
+        <ActivityIndicator size="small" color={v.text} style={{ marginRight: 8 }} />
+      ) : icon ? (
+        <Ionicons name={icon} size={18} color={v.text} style={{ marginRight: 8 }} />
+      ) : null}
+      <Text style={[styles.buttonText, { color: v.text }]} numberOfLines={1}>
+        {title}
+      </Text>
     </TouchableOpacity>
   );
 }
 
 // Filled text field with an optional icon on the left.
 // Password fields (secureTextEntry) get an eye button to show or hide what is typed.
-export function FormInput({ label, error, style, icon, secureTextEntry, onFocus, ...props }) {
+export function FormInput({ label, error, style, icon, secureTextEntry, onFocus, onBlur, ...props }) {
   const { colors, styles } = useUI();
   const [hidden, setHidden] = useState(true);
+  const [focused, setFocused] = useState(false);
   const reveal = useRevealOnFocus(); // provided by KeyboardScroll, if the field is inside one
   return (
     <View style={[{ marginBottom: spacing.md }, style]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={[styles.inputWrap, error && { borderColor: colors.danger }]}>
-        {icon ? <Ionicons name={icon} size={18} color={colors.muted} style={{ marginRight: 8 }} /> : null}
+      {/* the border turns blue while typing, red when there is an error */}
+      <View style={[styles.inputWrap, focused && styles.inputFocused, error && { borderColor: colors.danger }]}>
+        {icon ? <Ionicons name={icon} size={18} color={focused ? colors.primary : colors.muted} style={{ marginRight: 8 }} /> : null}
         <TextInput
           placeholderTextColor={colors.muted}
           style={styles.input}
+          accessibilityLabel={label || props.placeholder}
           secureTextEntry={secureTextEntry && hidden}
           onFocus={(e) => {
+            setFocused(true);
             // keep the field above the keyboard when moving from one field to another
             if (reveal) setTimeout(reveal, 150);
             onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
           }}
           {...props}
         />
@@ -82,6 +101,9 @@ export function Chip({ label, selected, onPress, disabled, sublabel, icon }) {
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={sublabel ? `${label}, ${sublabel}` : label}
+      accessibilityState={{ selected: !!selected, disabled: !!disabled }}
       style={[styles.chip, selected && styles.chipSelected, disabled && styles.chipDisabled]}
     >
       <View style={styles.chipRow}>
@@ -141,14 +163,26 @@ export function QuantityStepper({ value, onChange, min = 1, max = Infinity }) {
   const atMax = value >= max;
   return (
     <View style={styles.stepper}>
-      <TouchableOpacity style={[styles.stepBtn, atMin && { opacity: 0.4 }]} onPress={() => onChange(value - 1)} disabled={atMin}>
+      <TouchableOpacity
+        style={[styles.stepBtn, atMin && { opacity: 0.4 }]}
+        onPress={() => onChange(value - 1)}
+        disabled={atMin}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel="Decrease quantity"
+      >
         <Ionicons name="remove" size={18} color={colors.text} />
       </TouchableOpacity>
-      <Text style={styles.stepValue}>{value}</Text>
+      <Text style={styles.stepValue} accessibilityLabel={`Quantity ${value}`}>
+        {value}
+      </Text>
       <TouchableOpacity
         style={[styles.stepBtn, styles.stepBtnPlus, atMax && { opacity: 0.35 }]}
         onPress={() => onChange(value + 1)}
         disabled={atMax}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel="Increase quantity"
       >
         <Ionicons name="add" size={18} color={colors.onPrimary} />
       </TouchableOpacity>
@@ -178,6 +212,26 @@ export function Row({ label, value, bold }) {
       <Text style={[styles.rowValue, bold && styles.rowBold]}>{value}</Text>
     </View>
   );
+}
+
+/**
+ * Placeholder block that gently pulses while content loads.
+ * Give it the shape of what is coming (a card, a line of text...).
+ */
+export function Skeleton({ style }) {
+  const { styles } = useUI();
+  const [pulse] = useState(() => new Animated.Value(0.5)); // created once
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: false }),
+        Animated.timing(pulse, { toValue: 0.5, duration: 700, useNativeDriver: false }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop(); // cleanup
+  }, [pulse]);
+  return <Animated.View style={[styles.skeleton, style, { opacity: pulse }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
 /**
@@ -216,7 +270,8 @@ const makeStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 15,
+      minHeight: 52,
+      paddingVertical: 13,
       paddingHorizontal: spacing.xl,
       borderRadius: radius.pill,
       borderWidth: 1.5,
@@ -233,7 +288,8 @@ const makeStyles = (colors) =>
       borderColor: 'transparent',
       paddingHorizontal: 14,
     },
-    input: { flex: 1, paddingVertical: 13, fontSize: 16, color: colors.text },
+    inputFocused: { borderColor: colors.primary, backgroundColor: colors.card },
+    input: { flex: 1, paddingVertical: 13, fontSize: 16, color: colors.text, outlineStyle: 'none' },
     error: { color: colors.danger, fontSize: 13, marginTop: 4, fontWeight: '600' },
     chip: {
       paddingHorizontal: 16,
@@ -298,4 +354,5 @@ const makeStyles = (colors) =>
     rowValue: { fontSize: 15, color: colors.text, fontWeight: '600' },
     rowBold: { fontWeight: '800', color: colors.text, fontSize: 18 },
     photo: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    skeleton: { backgroundColor: colors.surfaceMuted, borderRadius: radius.md },
   });
