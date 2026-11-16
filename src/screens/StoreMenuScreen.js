@@ -3,6 +3,7 @@ import { FlatList, ImageBackground, ScrollView, StyleSheet, Text, TouchableOpaci
 import { Ionicons } from '@expo/vector-icons';
 import { stockOf, useCatalog } from '../context/CatalogContext';
 import CartButton from '../components/CartButton';
+import QuickViewModal from '../components/QuickViewModal';
 import { Badge, Chip, EmptyState, Photo } from '../components/UI';
 import { isStoreOpen, storeHoursLabel } from '../utils/time';
 import { money } from '../utils/helpers';
@@ -15,6 +16,7 @@ export default function StoreMenuScreen({ route, navigation }) {
   const catalog = useCatalog();
   const store = catalog.getStore(route.params.storeId);
   const [category, setCategory] = useState('All');
+  const [quickViewId, setQuickViewId] = useState(null); // product shown in the quick view
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: store?.name || '', headerRight: () => <CartButton /> });
@@ -92,33 +94,54 @@ export default function StoreMenuScreen({ route, navigation }) {
       {/* flexWrap grid: each card is 48% wide, so two cards fit per row */}
       <View style={styles.grid}>
         {section.items.map((p) => (
-          <ProductCard key={p.id} product={p} onPress={() => navigation.navigate('ProductDetails', { productId: p.id })} />
+          <ProductCard key={p.id} product={p} onPress={() => setQuickViewId(p.id)} />
         ))}
       </View>
     </View>
   );
 
   return (
-    <FlatList
-      style={styles.screen}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: 32 }}
-      data={sections}
-      keyExtractor={(s) => s.title}
-      renderItem={renderSection}
-      ListHeaderComponent={header}
-      ListEmptyComponent={<EmptyState icon="fast-food-outline" title="No products yet" message="This store has nothing on its menu yet." />}
-    />
+    <>
+      <FlatList
+        style={styles.screen}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 32 }}
+        data={sections}
+        keyExtractor={(s) => s.title}
+        renderItem={renderSection}
+        ListHeaderComponent={header}
+        ListEmptyComponent={<EmptyState icon="fast-food-outline" title="No products yet" message="This store has nothing on its menu yet." />}
+      />
+      <QuickViewModal
+        productId={quickViewId}
+        onClose={() => setQuickViewId(null)}
+        onViewDetails={(id) => {
+          setQuickViewId(null);
+          navigation.navigate('ProductDetails', { productId: id });
+        }}
+        onViewCart={() => {
+          setQuickViewId(null);
+          navigation.navigate('CartTab', { screen: 'Cart' });
+        }}
+      />
+    </>
   );
 }
 
-// Child component: receives the product and what to do on press through props
+// Child component: receives the product and what to do on press through props.
+// Tapping the card or its + button opens the quick view.
 function ProductCard({ product, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const available = stockOf(product); // quantity set by the admin
   const inStock = available > 0;
   return (
-    <TouchableOpacity style={[styles.product, !inStock && { opacity: 0.6 }]} activeOpacity={0.85} onPress={onPress}>
+    <TouchableOpacity
+      style={[styles.product, !inStock && { opacity: 0.6 }]}
+      activeOpacity={0.85}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${product.name}, ${money(product.price)}${inStock ? '' : ', out of stock'}. Open quick view`}
+    >
       <Photo uri={product.image} emoji={product.emoji} emojiSize={46} style={styles.productImage} />
       {!inStock ? (
         <View style={styles.soldOut}>
@@ -135,7 +158,8 @@ function ProductCard({ product, onPress }) {
         </Text>
         <View style={styles.priceRow}>
           <Text style={styles.price}>{money(product.price)}</Text>
-          <View style={[styles.addBtn, !inStock && { backgroundColor: colors.surfaceMuted }]}>
+          {/* part of the card's button (a button cannot contain another one): it also opens the quick view */}
+          <View style={[styles.addBtn, !inStock && { backgroundColor: colors.surfaceMuted }]} aria-hidden>
             <Ionicons name="add" size={18} color={inStock ? colors.onPrimary : colors.muted} />
           </View>
         </View>

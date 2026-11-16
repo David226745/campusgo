@@ -51,9 +51,10 @@ Each error appears under its field.
 ## 4. Ordering a product
 
 1. Tap a store to see its menu, grouped by category.
-2. Tap a product to see its details.
+2. Tap a product (or its **+** button). A **quick view** opens: photo, price, description, options and quantity.
 3. Choose its options (size, extras) and the quantity. The price updates as you choose.
-4. Tap **Add to cart**.
+4. Tap **Add to cart**. The button shows **Added ✓** and the cart badge goes up. You can keep adding, or tap **View cart**.
+5. Close the quick view with **X**, by tapping outside it, or with **Esc** (web) / the back button (Android). **View full details** opens the full product page.
 
 Notes:
 - **Out of stock** products are shown but can't be added.
@@ -132,12 +133,11 @@ The tracking screen opens right after you place an order. You can also open it f
 
 ## 10. Presenting outside campus hours
 
-Opening hours and delivery slots use the phone's current time, so in the evening or on Sunday every store shows **Closed**. To present at any time, open `src/config.js` and set a fake clock, for example:
+Opening hours use campus time (Beirut), so in the evening or on Sunday most stores show **Closed** and cannot take orders.
 
-```js
-DEMO_TIME: '09:00',
-DEMO_DAY: 2, // Tuesday
-```
+To present at any time:
+- order from the **Always Open Test Shop** (it is always open), or
+- sign in as admin → **Stores** → **Edit** a store → **Schedule** → **Open mode: Always open**. Set it back to **Opening hours** afterwards.
 
 ---
 
@@ -152,7 +152,8 @@ Turn on **Dark mode** under **Appearance** in Profile or Admin Settings. CampusG
 Sign in with an admin account (demo: `admin@ua.edu.lb` / `admin1234`). Admins get their own tabs instead of the ordering app.
 
 **Stores tab**
-- Tap **+** (top right) to add a store. Fill in its name, category, description, icon, color, preparation time, opening and closing hours (HH:MM) and open days.
+- Tap **+** (top right) to add a store. Fill in its name, category, service (Cafeteria, Printing or Other, used by the revenue report), description, icon, color, preparation time, open mode, opening and closing hours (HH:MM) and open days.
+- **Open mode:** *Opening hours* (normal), *Always open* (orders at any hour, for testing) or *Always closed*. A store that is not on *Opening hours* shows an extra badge on its card.
 - On a store card:
   - **Products** lists the store's products.
   - **Edit** changes the store.
@@ -172,6 +173,11 @@ Sign in with an admin account (demo: `admin@ua.edu.lb` / `admin1234`). Admins ge
   - Tap the trash icon to delete an account. This also deletes its orders and wallet.
   - You cannot delete your own account or remove your own admin role.
 - **Couriers:** add or remove delivery staff. A courier from this list is assigned to each new order.
+
+**Revenue tab**
+- **Daily:** pick a day with the ‹ › arrows (today by default) to see the revenue, the number of orders, the delivery fees, the average order, and the split by service (Cafeteria, Printing, Other).
+- **Monthly:** pick a month to see the same totals and a day-by-day list. Tap a day to open it in the daily view.
+- Only **delivered** orders count. Revenue is what students paid, delivery fees included. Days follow campus time.
 
 **Settings tab**
 - An overview of how many stores, products, accounts and couriers there are.

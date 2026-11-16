@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
+import { campusToday } from '../src/utils/time.js';
 
 // ---------- settings (read from the app's .env) ----------
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,7 +182,7 @@ await test('a signed-out visitor cannot change the catalog', async () => {
 
 section('4. Admin: stores, products, couriers');
 await test('admin creates a test store', () =>
-  ok(admin.from('stores').insert({ id: TEST_STORE, name: `Test Store ${run}`, category: 'Test', open_days: [0, 1, 2, 3, 4, 5, 6], open: '00:00', close: '23:59' })));
+  ok(admin.from('stores').insert({ id: TEST_STORE, name: `Test Store ${run}`, category: 'Test', open_days: [0, 1, 2, 3, 4, 5, 6], open: '00:00', close: '23:59', open_mode: 'always_open' })));
 await test('admin creates test products', () =>
   ok(
     admin.from('products').insert([
@@ -300,9 +301,17 @@ await test('a cash order does not touch the wallet', async () => {
   await ok(b.rpc('cancel_order', { p_order_id: o.id }));
 });
 await test('a printing job has no stock to check', async () => {
-  const job = { key: 'print-1', productId: 'print-job', name: 'Notes.pdf', details: '10 pages', unitPrice: 2.5, qty: 1 };
-  const o = await ok(order(b, 'printing', [job], 'cash'));
-  await ok(b.rpc('cancel_order', { p_order_id: o.id }));
+  // the Printing Office follows its opening hours: open it for this test (any time of day), then restore it
+  const { open_mode: mode } = await ok(admin.from('stores').select('open_mode').eq('id', 'printing').single());
+  await ok(admin.from('stores').update({ open_mode: 'always_open' }).eq('id', 'printing'));
+  try {
+    const job = { key: 'print-1', productId: 'print-job', name: 'Notes.pdf', details: '10 pages', unitPrice: 2.5, qty: 1 };
+    const o = await ok(order(b, 'printing', [job], 'cash'));
+    assert(o.service_type === 'printing', `service ${o.service_type}`);
+    await ok(b.rpc('cancel_order', { p_order_id: o.id }));
+  } finally {
+    await ok(admin.from('stores').update({ open_mode: mode }).eq('id', 'printing'));
+  }
 });
 await test('two students ordering the last item at the same time: only one gets it', async () => {
   const [r1, r2] = await Promise.all([order(a, TEST_STORE, [line(last, 1)], 'cash'), order(b, TEST_STORE, [line(last, 1)], 'cash')]);
@@ -311,6 +320,52 @@ await test('two students ordering the last item at the same time: only one gets 
   const loser = [r1, r2].find((r) => r.error);
   assert(/Not enough in stock/.test(loser.error.message), `loser error: ${loser.error.message}`);
   assert((await stockOf(a, last.id)) === 0, 'stock should be 0');
+});
+
+section('8b. Store open mode (checked by the server too)');
+await test('every store has an open mode and a service type', async () => {
+  const rows = await ok(guest.from('stores').select('id, open_mode, service_type'));
+  assert(rows.every((r) => ['auto', 'always_open', 'always_closed'].includes(r.open_mode)), 'bad open_mode');
+  const svc = Object.fromEntries(rows.map((r) => [r.id, r.service_type]));
+  assert(svc.cafeteria === 'cafeteria' && svc.coffee === 'cafeteria' && svc.printing === 'printing', JSON.stringify(svc));
+});
+await test('the "Always Open Test Shop" exists and is always open', async () => {
+  const s = await ok(guest.from('stores').select('open_mode').eq('id', 'test-shop').single());
+  assert(s.open_mode === 'always_open', s.open_mode);
+});
+await test('an unknown open mode is refused', () => refused(admin.from('stores').update({ open_mode: 'sometimes' }).eq('id', TEST_STORE), 'check'));
+await test('a student cannot change the open mode', async () => {
+  const rows = await ok(a.from('stores').update({ open_mode: 'always_closed' }).eq('id', TEST_STORE).select());
+  assert(rows.length === 0, 'student changed the open mode');
+});
+await test('always_closed: the order is refused, stock and wallet unchanged', async () => {
+  await ok(admin.from('stores').update({ open_mode: 'always_closed' }).eq('id', TEST_STORE));
+  try {
+    const stock = await stockOf(a, cheap.id);
+    const balance = await balanceOf(a, userA.id);
+    await refused(order(a, TEST_STORE, [line(cheap, 3)]), 'closed right now');
+    assert((await stockOf(a, cheap.id)) === stock, 'stock changed');
+    assert((await balanceOf(a, userA.id)) === balance, 'wallet changed');
+  } finally {
+    await ok(admin.from('stores').update({ open_mode: 'always_open' }).eq('id', TEST_STORE));
+  }
+});
+await test('auto: refused on a day the store is closed', async () => {
+  const notToday = (new Date().getUTCDay() + 3) % 7; // never today in Beirut, whatever the hour
+  await ok(admin.from('stores').update({ open_mode: 'auto', open_days: [notToday] }).eq('id', TEST_STORE));
+  try {
+    await refused(order(a, TEST_STORE, [line(cheap, 3)], 'cash'), 'closed right now');
+  } finally {
+    await ok(admin.from('stores').update({ open_mode: 'always_open', open_days: [0, 1, 2, 3, 4, 5, 6] }).eq('id', TEST_STORE));
+  }
+});
+await test('always_open: accepted at any hour', async () => {
+  const o = await ok(order(a, TEST_STORE, [line(cheap, 3)], 'cash'));
+  await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+});
+await test('campus days use Beirut time (22:30 UTC is already the next day)', async () => {
+  assert((await ok(a.rpc('campus_day', { p_at: '2026-11-16T22:30:00Z' }))) === '2026-11-17', 'wrong campus day');
+  assert((await ok(a.rpc('campus_day', { p_at: '2026-11-16T21:30:00Z' }))) === '2026-11-16', 'wrong campus day');
 });
 
 section('9. Orders are private');
@@ -436,6 +491,74 @@ await test('rates the delivered order', async () => {
   assert(o.rating === 4 && o.comment === 'Fast!', 'rating not saved');
 });
 await test('an order can only be rated once', () => refused(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 1, p_comment: '' }), 'cannot be rated'));
+
+section('11b. Revenue report (admin only)');
+const cents = (n) => Math.round(Number(n) * 100);
+const today = campusToday();
+const dayReport = () => ok(admin.rpc('admin_revenue_day', { p_day: today }));
+const monthReport = () => ok(admin.rpc('admin_revenue_month', { p_month: today }));
+await test('a student cannot see the revenue', async () => {
+  await refused(a.rpc('admin_revenue_day', { p_day: today }), 'Only an admin');
+  await refused(a.rpc('admin_revenue_month', { p_month: today }), 'Only an admin');
+});
+await test('a store team account cannot see the revenue', () => refused(team.rpc('admin_revenue_day', { p_day: today }), 'Only an admin'));
+await test('a signed-out visitor cannot see the revenue', () => refused(guest.rpc('admin_revenue_day', { p_day: today })));
+await test('daily totals match the delivered orders of that campus day', async () => {
+  const rows = await ok(admin.from('orders').select('created_at, total, fee, service_type, status'));
+  const mine = rows.filter((o) => o.status === 'Delivered' && campusToday(new Date(o.created_at)) === today);
+  const r = await dayReport();
+  assert(r.orders === mine.length, `orders ${r.orders} vs ${mine.length}`);
+  assert(cents(r.revenue) === mine.reduce((t, o) => t + cents(o.total), 0), `revenue ${r.revenue}`);
+  assert(cents(r.fees) === mine.reduce((t, o) => t + cents(o.fee), 0), `fees ${r.fees}`);
+  assert(r.services.map((x) => x.service).join() === 'cafeteria,printing,other', 'service order');
+  for (const x of r.services) {
+    const part = mine.filter((o) => o.service_type === x.service);
+    assert(x.orders === part.length && cents(x.revenue) === part.reduce((t, o) => t + cents(o.total), 0), `service ${x.service}`);
+  }
+});
+await test('monthly totals match, with one row per day of the month', async () => {
+  const rows = await ok(admin.from('orders').select('created_at, total, status'));
+  const month = today.slice(0, 7);
+  const mine = rows.filter((o) => o.status === 'Delivered' && campusToday(new Date(o.created_at)).startsWith(month));
+  const r = await monthReport();
+  assert(r.month === `${month}-01`, r.month);
+  assert(r.orders === mine.length && cents(r.revenue) === mine.reduce((t, o) => t + cents(o.total), 0), `month ${r.orders} / ${r.revenue}`);
+  const [y, m] = month.split('-').map(Number);
+  assert(r.days.length === new Date(Date.UTC(y, m, 0)).getUTCDate(), `${r.days.length} days`);
+  assert(r.days.reduce((t, d) => t + cents(d.revenue), 0) === cents(r.revenue), 'days do not add up');
+  assert(r.services.reduce((t, x) => t + cents(x.revenue), 0) === cents(r.revenue), 'services do not add up');
+  assert(r.days.every((d) => cents(d.revenue) === cents(d.cafeteria) + cents(d.printing) + cents(d.other)), 'day split does not add up');
+});
+await test('a newly delivered order is added to today (service "other"); cancelled and unfinished ones are not', async () => {
+  await ok(admin.from("products").update({ stock: 20 }).eq("id", cheap.id)); // enough stock, whatever the earlier tests left
+  const dayBefore = await dayReport();
+  const monthBefore = await monthReport();
+  const cancelled = await ok(order(a, TEST_STORE, [line(cheap, 2)], 'cash'));
+  await ok(a.rpc('cancel_order', { p_order_id: cancelled.id }));
+  // $3 of items + $0.50 delivery
+  const o = await ok(order(a, TEST_STORE, [line(cheap, 3)], 'cash'));
+  assert(o.service_type === 'other', o.service_type);
+  await ok(team.rpc('store_update_order', { p_order_id: o.id, p_action: 'approve' }));
+  await ok(team.rpc('store_update_order', { p_order_id: o.id, p_action: 'ready' }));
+  assert((await dayReport()).orders === dayBefore.orders, 'counted before delivery');
+  await ok(courier1.rpc('courier_update_order', { p_order_id: o.id, p_action: 'accept' }));
+  await ok(courier1.rpc('courier_update_order', { p_order_id: o.id, p_action: 'pickup' }));
+  await ok(courier1.rpc('courier_update_order', { p_order_id: o.id, p_action: 'deliver' }));
+  const day = await dayReport();
+  const month = await monthReport();
+  const other = (r) => cents(r.services.find((x) => x.service === 'other').revenue);
+  assert(day.orders === dayBefore.orders + 1, `orders ${dayBefore.orders} -> ${day.orders}`);
+  assert(cents(day.revenue) === cents(dayBefore.revenue) + 350, `revenue ${dayBefore.revenue} -> ${day.revenue}`);
+  assert(cents(day.fees) === cents(dayBefore.fees) + 50, 'fees');
+  assert(other(day) === other(dayBefore) + 350, 'other service');
+  assert(cents(month.revenue) === cents(monthBefore.revenue) + 350, 'month');
+  const row = (r) => r.days.find((d) => d.day === today);
+  assert(cents(row(month).other) === cents(row(monthBefore).other) + 350, 'day row');
+});
+await test('a day without orders gives zeros for every service', async () => {
+  const r = await ok(admin.rpc('admin_revenue_day', { p_day: '2000-01-01' }));
+  assert(r.orders === 0 && Number(r.revenue) === 0 && r.services.length === 3 && r.services.every((x) => Number(x.revenue) === 0), JSON.stringify(r));
+});
 
 section('12. Wallet');
 await test('refuses an amount that is not $5, $10, $20 or $50', () => refused(a.rpc('top_up', { p_amount: 1000 }), 'Choose'));
