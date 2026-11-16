@@ -1,23 +1,23 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ORDER_STEPS, useApp } from '../context/AppContext';
+import { useApp } from '../context/AppContext';
 import { AppButton, Card, Photo, Row } from '../components/UI';
 import { formatDate, formatTime } from '../utils/time';
 import { money } from '../utils/helpers';
+import { ORDER_STEPS, statusLabel, stepHint } from '../utils/orderStatus';
 import { useDialog } from '../context/DialogContext';
 import { useKeyboardHeight } from '../components/KeyboardScroll';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-const STEP_ICONS = ['receipt', 'restaurant', 'bicycle', 'checkmark-done'];
-const STEP_HINTS = ['We got your order', 'The store is preparing it', 'Your courier is on the way', 'Enjoy!'];
+const STEP_ICONS = ['receipt', 'restaurant', 'bag-check', 'person', 'bicycle', 'checkmark-done'];
 
 export default function OrderTrackingScreen({ route }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  // Status changes come from the simulated tracking timer in AppContext
+  // Status changes (store, then courier) arrive live through AppContext
   const { orders, cancelOrder, updateOrder } = useApp();
   const order = orders.find((o) => o.id === route.params.orderId);
   const [stars, setStars] = useState(0);
@@ -66,7 +66,7 @@ export default function OrderTrackingScreen({ route }) {
           <Text style={styles.orderId}>Order #{order.id}</Text>
           {inProgress ? <ActivityIndicator color="#FFFFFF" /> : null}
         </View>
-        <Text style={styles.statusText}>{cancelled ? 'Cancelled' : delivered ? 'Delivered 🎉' : order.status}</Text>
+        <Text style={styles.statusText}>{delivered ? 'Delivered 🎉' : statusLabel(order.status)}</Text>
         <Text style={styles.statusSub}>
           {order.storeName} · {formatDate(order.createdAt)}
         </Text>
@@ -83,7 +83,12 @@ export default function OrderTrackingScreen({ route }) {
 
       {/* Info tiles: 2 per row */}
       <View style={styles.infoGrid}>
-        <InfoTile icon="person" label="Courier" value={order.courier} />
+        <InfoTile
+          icon="bicycle"
+          label="Courier"
+          value={order.courier || (cancelled ? '—' : 'Not assigned yet')}
+          onPress={order.courierPhone && inProgress ? () => Linking.openURL(`tel:${order.courierPhone}`) : null}
+        />
         <InfoTile icon="time" label="Estimated delivery" value={order.slot} />
         <InfoTile icon="location" label="Deliver to" value={`${order.building}, Room ${order.room}`} />
         <InfoTile icon="card" label="Payment" value={order.payment === 'wallet' ? 'Campus Wallet' : 'Cash'} />
@@ -103,7 +108,11 @@ export default function OrderTrackingScreen({ route }) {
             const done = i <= currentIdx;
             const isCurrent = i === currentIdx && !delivered;
             const isLast = i === ORDER_STEPS.length - 1;
-            const label = isLast ? `Delivered to ${order.building}, Room ${order.room}` : step;
+            const label = isLast
+              ? `Delivered to ${order.building}, Room ${order.room}`
+              : step === 'Assigned' && order.courier
+                ? `Courier assigned: ${order.courier}`
+                : statusLabel(step);
             return (
               <View key={step} style={styles.step}>
                 <View style={styles.stepLeft}>
@@ -118,7 +127,7 @@ export default function OrderTrackingScreen({ route }) {
                     {order.statusTimes?.[step] ? <Text style={styles.stepTime}>{formatTime(order.statusTimes[step])}</Text> : null}
                   </View>
                   <Text style={[styles.stepHint, isCurrent && { color: colors.text, fontWeight: '700' }]}>
-                    {isCurrent ? 'In progress…' : STEP_HINTS[i]}
+                    {stepHint(step, order)}
                   </Text>
                 </View>
               </View>
@@ -140,7 +149,10 @@ export default function OrderTrackingScreen({ route }) {
       </Card>
 
       {order.status === 'Received' ? (
-        <AppButton title="Cancel order" variant="danger" icon="close-circle-outline" onPress={onCancel} style={{ marginTop: spacing.lg }} />
+        <>
+          <AppButton title="Cancel order" variant="danger" icon="close-circle-outline" onPress={onCancel} style={{ marginTop: spacing.lg }} />
+          <Text style={styles.cancelHint}>You can cancel until the store confirms your order.</Text>
+        </>
       ) : null}
 
       {delivered ? (
@@ -196,17 +208,21 @@ export default function OrderTrackingScreen({ route }) {
   );
 }
 
-function InfoTile({ icon, label, value }) {
+// Tappable when onPress is given (e.g. call the courier)
+function InfoTile({ icon, label, value, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   return (
-    <View style={styles.infoTile}>
-      <Ionicons name={icon} size={18} color={colors.text} />
+    <TouchableOpacity style={styles.infoTile} onPress={onPress} disabled={!onPress} activeOpacity={0.7}>
+      <View style={styles.infoTop}>
+        <Ionicons name={icon} size={18} color={colors.text} />
+        {onPress ? <Ionicons name="call" size={16} color={colors.success} /> : null}
+      </View>
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={styles.infoValue} numberOfLines={2}>
         {value}
       </Text>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -235,6 +251,8 @@ const makeStyles = (colors) =>
     segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
     infoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md, marginTop: spacing.md },
     infoTile: { width: '48%', backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, ...shadow(colors) },
+    infoTop: { flexDirection: 'row', justifyContent: 'space-between' },
+    cancelHint: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: spacing.sm },
     infoLabel: { fontSize: 11, color: colors.muted, fontWeight: '700', textTransform: 'uppercase', marginTop: 6 },
     infoValue: { fontSize: 14, fontWeight: '800', color: colors.text, marginTop: 2 },
     cardTitle: { fontSize: 18, fontWeight: '800', color: colors.text, marginBottom: spacing.md },

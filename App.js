@@ -12,6 +12,7 @@ import { DialogProvider } from './src/context/DialogContext';
 import { AuthProvider, roleOf, useAuth } from './src/context/AuthContext';
 import { CatalogProvider, useCatalog } from './src/context/CatalogContext';
 import { AppProvider, useApp } from './src/context/AppContext';
+import { OrderBoardProvider, useOrderBoard } from './src/context/OrderBoardContext';
 import WelcomeSplash from './src/components/WelcomeSplash';
 import AppHeader from './src/components/AppHeader';
 import CartButton from './src/components/CartButton';
@@ -37,6 +38,10 @@ import AdminProductFormScreen from './src/screens/admin/AdminProductFormScreen';
 import AdminStaffScreen from './src/screens/admin/AdminStaffScreen';
 import AdminUserFormScreen from './src/screens/admin/AdminUserFormScreen';
 import AdminSettingsScreen from './src/screens/admin/AdminSettingsScreen';
+import AdminOrdersScreen from './src/screens/admin/AdminOrdersScreen';
+import StoreOrdersScreen from './src/screens/staff/StoreOrdersScreen';
+import CourierOrdersScreen from './src/screens/staff/CourierOrdersScreen';
+import StaffProfileScreen from './src/screens/staff/StaffProfileScreen';
 
 // Keep the native splash visible until our welcome screen is drawn (must be called in global scope)
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -53,6 +58,9 @@ const ProfileStack = createNativeStackNavigator();
 const AdminStoresStack = createNativeStackNavigator();
 const AdminStaffStack = createNativeStackNavigator();
 const AdminSettingsStack = createNativeStackNavigator();
+const AdminOrdersStack = createNativeStackNavigator();
+const StaffOrdersStack = createNativeStackNavigator();
+const StaffProfileStack = createNativeStackNavigator();
 
 // Every stack uses our own header (AppHeader), which shows a back arrow
 // whenever there is a previous screen to go back to.
@@ -192,15 +200,73 @@ function AdminSettingsStackScreen() {
   );
 }
 
-const ADMIN_TAB_ICONS = { StoresAdminTab: 'storefront', StaffAdminTab: 'people', SettingsAdminTab: 'settings' };
+function AdminOrdersStackScreen() {
+  const options = useStackOptions();
+  return (
+    <AdminOrdersStack.Navigator screenOptions={options}>
+      <AdminOrdersStack.Screen name="AdminOrders" component={AdminOrdersScreen} options={{ title: 'Live orders' }} />
+    </AdminOrdersStack.Navigator>
+  );
+}
+
+// Red number on a tab: orders waiting for this person (new orders, or ready orders for couriers)
+function useWaitingBadge() {
+  const { waitingCount } = useOrderBoard();
+  const { colors } = useTheme();
+  return {
+    tabBarBadge: waitingCount > 0 ? waitingCount : undefined,
+    tabBarBadgeStyle: { backgroundColor: colors.danger, color: '#FFFFFF' },
+  };
+}
+
+const ADMIN_TAB_ICONS = { OrdersAdminTab: 'receipt', StoresAdminTab: 'storefront', StaffAdminTab: 'people', SettingsAdminTab: 'settings' };
 
 function AdminTabs() {
   const tabOptions = useTabOptions(ADMIN_TAB_ICONS);
+  const badge = useWaitingBadge();
   return (
     <Tab.Navigator screenOptions={tabOptions}>
+      <Tab.Screen name="OrdersAdminTab" component={AdminOrdersStackScreen} options={{ title: 'Orders', ...badge }} />
       <Tab.Screen name="StoresAdminTab" component={AdminStoresStackScreen} options={{ title: 'Stores' }} />
       <Tab.Screen name="StaffAdminTab" component={AdminStaffStackScreen} options={{ title: 'Staff' }} />
       <Tab.Screen name="SettingsAdminTab" component={AdminSettingsStackScreen} options={{ title: 'Settings' }} />
+    </Tab.Navigator>
+  );
+}
+
+// ---------------- Store teams and couriers ----------------
+
+function StaffOrdersStackScreen() {
+  const options = useStackOptions();
+  const { user } = useAuth();
+  const { teams } = useCatalog();
+  const courier = roleOf(user) === 'courier';
+  const title = courier ? 'Deliveries' : `${teams.find((t) => t.id === user.duty?.team)?.name || 'Store'} orders`;
+  return (
+    <StaffOrdersStack.Navigator screenOptions={options}>
+      <StaffOrdersStack.Screen name="StaffOrders" component={courier ? CourierOrdersScreen : StoreOrdersScreen} options={{ title }} />
+    </StaffOrdersStack.Navigator>
+  );
+}
+
+function StaffProfileStackScreen() {
+  const options = useStackOptions();
+  return (
+    <StaffProfileStack.Navigator screenOptions={options}>
+      <StaffProfileStack.Screen name="StaffProfile" component={StaffProfileScreen} options={{ title: 'Profile' }} />
+    </StaffProfileStack.Navigator>
+  );
+}
+
+const STAFF_TAB_ICONS = { OrdersStaffTab: 'receipt', ProfileStaffTab: 'person' };
+
+function StaffTabs() {
+  const tabOptions = useTabOptions(STAFF_TAB_ICONS);
+  const badge = useWaitingBadge();
+  return (
+    <Tab.Navigator screenOptions={tabOptions}>
+      <Tab.Screen name="OrdersStaffTab" component={StaffOrdersStackScreen} options={{ title: 'Orders', ...badge }} />
+      <Tab.Screen name="ProfileStaffTab" component={StaffProfileStackScreen} options={{ title: 'Profile' }} />
     </Tab.Navigator>
   );
 }
@@ -223,7 +289,7 @@ function RootNavigator() {
     return <WelcomeSplash />;
   }
 
-  const isAdmin = roleOf(user) === 'admin';
+  const role = roleOf(user);
 
   return (
     <RootStack.Navigator screenOptions={options}>
@@ -232,8 +298,10 @@ function RootNavigator() {
           <RootStack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
           <RootStack.Screen name="SignUp" component={SignUpScreen} options={{ title: 'Create account' }} />
         </>
-      ) : isAdmin ? (
+      ) : role === 'admin' ? (
         <RootStack.Screen name="Admin" component={AdminTabs} options={{ headerShown: false }} />
+      ) : role === 'store' || role === 'courier' ? (
+        <RootStack.Screen name="Staff" component={StaffTabs} options={{ headerShown: false }} />
       ) : (
         <>
           <RootStack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
@@ -268,7 +336,9 @@ export default function App() {
         <AuthProvider>
           <CatalogProvider>
             <AppProvider>
-              <ThemedApp />
+              <OrderBoardProvider>
+                <ThemedApp />
+              </OrderBoardProvider>
             </AppProvider>
           </CatalogProvider>
         </AuthProvider>

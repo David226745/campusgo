@@ -1,0 +1,123 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Vibration } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
+import { check, errorMessage, supabase } from '../lib/supabase';
+import { roleOf, useAuth } from './AuthContext';
+import { toOrder } from './AppContext';
+
+const BOARD_ROLES = ['admin', 'store', 'courier'];
+const POLL_MS = 15000; // full reload, in case a live update was missed
+const MAX_ORDERS = 200;
+const chime = require('../../assets/sounds/new-order.wav');
+
+// Orders waiting for this person to act. A new one rings the bell.
+export function needsAction(order, role) {
+  if (role === 'courier') return order.status === 'Ready' && !order.courierId;
+  return order.status === 'Received'; // store team and admin: new orders to approve
+}
+
+const OrderBoardContext = createContext(null);
+
+/**
+ * Live order board of the admin, store teams and couriers.
+ * Supabase only sends each account the orders it may see (Row Level Security):
+ * admin = every order, store team = its stores' orders, courier = ready orders + own deliveries.
+ */
+export function OrderBoardProvider({ children }) {
+  const { user } = useAuth();
+  const role = roleOf(user);
+  const enabled = !!user && BOARD_ROLES.includes(role);
+  const team = user?.duty?.team;
+  const userId = user?.id;
+  const boardKey = enabled ? `${userId}:${role}:${team || ''}` : null; // whose board is loaded
+  const player = useAudioPlayer(chime);
+  const [board, setBoard] = useState({ key: null, orders: [] });
+  const [error, setError] = useState(null);
+  const rung = useRef(null); // ids that already rang (null before the first load: no sound for old orders)
+  const orders = useMemo(() => (board.key === boardKey ? board.orders : []), [board, boardKey]);
+  const loading = !!boardKey && board.key !== boardKey;
+
+  const ring = useCallback(() => {
+    try {
+      player.seekTo(0);
+      player.play();
+    } catch (e) {
+      console.warn('Could not play the notification sound:', e?.message);
+    }
+    if (Platform.OS !== 'web') Vibration.vibrate([0, 250, 150, 250]);
+  }, [player]);
+
+  const load = useCallback(async () => {
+    const rows = check(await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(MAX_ORDERS));
+    // a store team member or courier may also have placed orders as a customer: keep only their work
+    const list = rows.map(toOrder).filter((o) => {
+      if (role === 'store') return o.team === team;
+      if (role === 'courier') return o.courierId === userId || needsAction(o, role);
+      return true;
+    });
+    const waiting = list.filter((o) => needsAction(o, role)).map((o) => o.id);
+    if (rung.current && waiting.some((id) => !rung.current.has(id))) ring();
+    rung.current = new Set([...(rung.current || []), ...waiting]);
+    setBoard({ key: boardKey, orders: list });
+    setError(null);
+  }, [role, team, userId, boardKey, ring]);
+
+  // First load, live updates and a regular reload, with cleanup
+  useEffect(() => {
+    rung.current = null;
+    if (!boardKey) return;
+    let active = true;
+    const refresh = () =>
+      load().catch((e) => {
+        if (!active) return;
+        setError(errorMessage(e));
+        setBoard((b) => (b.key === boardKey ? b : { key: boardKey, orders: [] })); // stop the spinner, show the error
+      });
+    refresh();
+    const timer = setInterval(refresh, POLL_MS);
+    const channel = supabase
+      .channel(`board-${boardKey}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, refresh)
+      .subscribe();
+    return () => {
+      active = false;
+      clearInterval(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [boardKey, load]);
+
+  // Runs a workflow step on the server; returns an error message, or null
+  const act = useCallback(
+    async (fn, orderId, action) => {
+      const { data, error: err } = await supabase.rpc(fn, { p_order_id: orderId, p_action: action });
+      if (err) {
+        load().catch(() => {});
+        return errorMessage(err);
+      }
+      const updated = toOrder(data);
+      setBoard((b) => ({ ...b, orders: b.orders.map((o) => (o.id === updated.id ? updated : o)) }));
+      return null;
+    },
+    [load]
+  );
+
+  const value = useMemo(
+    () => ({
+      orders,
+      loading,
+      error,
+      waitingCount: orders.filter((o) => needsAction(o, role)).length,
+      refresh: load,
+      ring,
+      // store team (and admin): 'approve' | 'ready' | 'reject'
+      storeAction: (orderId, action) => act('store_update_order', orderId, action),
+      // courier: 'accept' | 'pickup' | 'deliver'
+      courierAction: (orderId, action) => act('courier_update_order', orderId, action),
+    }),
+    [orders, loading, error, role, load, ring, act]
+  );
+
+  return <OrderBoardContext.Provider value={value}>{children}</OrderBoardContext.Provider>;
+}
+
+export const useOrderBoard = () => useContext(OrderBoardContext);

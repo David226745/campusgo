@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 import { Badge, Chip, EmptyState, statusTone } from '../components/UI';
 import { formatDate } from '../utils/time';
 import { money } from '../utils/helpers';
+import { customerStatusShort, isActiveOrder } from '../utils/orderStatus';
 import { useDialog } from '../context/DialogContext';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
@@ -25,7 +26,7 @@ export default function OrdersScreen({ navigation }) {
     () =>
       orders.filter((o) => {
         if (storeFilter !== 'all' && o.storeId !== storeFilter) return false;
-        if (statusFilter === 'Active') return o.status !== 'Delivered' && o.status !== 'Cancelled';
+        if (statusFilter === 'Active') return isActiveOrder(o.status);
         if (statusFilter !== 'All') return o.status === statusFilter;
         return true;
       }),
@@ -86,7 +87,7 @@ export default function OrdersScreen({ navigation }) {
               <Text style={styles.store}>{o.storeName}</Text>
               <Text style={styles.muted}>{formatDate(o.createdAt)}</Text>
             </View>
-            <Badge label={o.status} tone={statusTone(o.status)} />
+            <Badge label={customerStatusShort(o.status)} tone={statusTone(o.status)} />
           </View>
 
           <Text style={styles.items} numberOfLines={1}>

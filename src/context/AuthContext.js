@@ -2,14 +2,18 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { check, errorMessage, supabase } from '../lib/supabase';
 import { useTheme } from './ThemeContext';
 
-// Roles: 'student' and 'staff' use the ordering app, 'admin' gets the admin panel
-export const ROLES = ['student', 'staff', 'admin'];
-export const roleOf = (u) => u?.role || (u?.faculty === 'Staff' ? 'staff' : 'student');
+// Roles: 'student' and 'staff' use the ordering app, 'admin' gets the admin panel,
+// 'store' (a store team, e.g. Cafeteria) and 'courier' get the order dispatch screens.
+// Store teams and couriers are 'staff' accounts with a row in staff_assignments.
+export const ACCOUNT_TYPES = ['student', 'staff', 'store', 'courier', 'admin'];
+export const roleOf = (u) => u?.duty?.kind || u?.role || (u?.faculty === 'Staff' ? 'staff' : 'student');
 
 const AuthContext = createContext(null);
 
+const toDuty = (row) => (row ? { kind: row.kind, team: row.team } : null);
+
 // Database row (profiles table) -> object used by the screens
-const toUser = (row) => ({
+const toUser = (row, duty = null) => ({
   id: row.id,
   email: row.email,
   fullName: row.full_name,
@@ -18,6 +22,7 @@ const toUser = (row) => ({
   phone: row.phone,
   role: row.role,
   darkMode: row.dark_mode,
+  duty, // { kind: 'store', team } or { kind: 'courier' }, or null
 });
 
 /**
@@ -34,8 +39,12 @@ export function AuthProvider({ children }) {
 
   const loadProfile = useCallback(
     async (userId) => {
-      const row = check(await supabase.from('profiles').select('*').eq('id', userId).single());
-      const profile = toUser(row);
+      const [row, duty] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', userId).single().then(check),
+        // no assignment (or the dispatch tables are not installed yet): a regular account
+        supabase.from('staff_assignments').select('kind, team').eq('user_id', userId).maybeSingle().then((r) => r.data),
+      ]);
+      const profile = toUser(row, toDuty(duty));
       setUser(profile);
       setDarkMode(!!profile.darkMode); // the theme saved with the account
       return profile;
@@ -54,8 +63,11 @@ export function AuthProvider({ children }) {
 
   const refreshUsers = useCallback(async () => {
     try {
-      const rows = check(await supabase.from('profiles').select('*').order('created_at'));
-      setUsers(rows.map(toUser));
+      const [rows, duties] = await Promise.all([
+        supabase.from('profiles').select('*').order('created_at').then(check),
+        supabase.from('staff_assignments').select('*').then((r) => r.data || []),
+      ]);
+      setUsers(rows.map((r) => toUser(r, toDuty(duties.find((d) => d.user_id === r.id)))));
       setDbOnline(true);
     } catch (e) {
       setDbOnline(!/fetch|network/i.test(e.message || ''));
@@ -152,19 +164,31 @@ export function AuthProvider({ children }) {
   };
 
   // ---------- Admin: manage accounts (return an error message, or null) ----------
+  // Store team / courier: a 'staff' account plus its assignment (team = store team id)
+  const saveDuty = async (userId, role, team) => {
+    const request =
+      role === 'store' || role === 'courier'
+        ? supabase.from('staff_assignments').upsert({ user_id: userId, kind: role, team: role === 'store' ? team : null })
+        : supabase.from('staff_assignments').delete().eq('user_id', userId);
+    const { error } = await request;
+    return error ? errorMessage(error) : null;
+  };
+  const dbRole = (role) => (role === 'store' || role === 'courier' ? 'staff' : role);
+
   const addUser = async (form) => {
-    const { error } = await supabase.rpc('admin_create_user', {
+    const { data: newId, error } = await supabase.rpc('admin_create_user', {
       p_email: form.email.trim().toLowerCase(),
       p_password: form.password,
       p_full_name: form.fullName,
       p_student_id: form.studentId,
       p_faculty: form.faculty,
       p_phone: form.phone,
-      p_role: form.role,
+      p_role: dbRole(form.role),
     });
     if (error) return errorMessage(error);
+    const dutyError = await saveDuty(newId, form.role, form.team);
     await refreshUsers();
-    return null;
+    return dutyError;
   };
 
   const updateUserByEmail = async (email, patch) => {
@@ -175,13 +199,14 @@ export function AuthProvider({ children }) {
       p_full_name: patch.fullName,
       p_faculty: patch.faculty,
       p_phone: patch.phone,
-      p_role: patch.role,
+      p_role: dbRole(patch.role),
       p_password: patch.password || null,
     });
     if (error) return errorMessage(error);
+    const dutyError = target.duty || patch.role === 'store' || patch.role === 'courier' ? await saveDuty(target.id, patch.role, patch.team) : null;
     await refreshUsers();
     if (target.id === user.id) await loadProfile(user.id);
-    return null;
+    return dutyError;
   };
 
   // Deletes the account and its orders, wallet and saved locations

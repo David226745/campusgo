@@ -3,18 +3,17 @@ import { check, errorMessage, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { stockOf, useCatalog } from './CatalogContext';
 
-export const ORDER_STEPS = ['Received', 'Preparing', 'On the way', 'Delivered'];
-export const STEP_INTERVAL_MS = 6000; // simulated: status changes every 6 seconds (on the server)
-const TRACKING_POLL_MS = 2000; // how often the app asks the server to move active orders forward
-
-const isActive = (status) => status !== 'Delivered' && status !== 'Cancelled';
 const emptyCart = () => ({ storeId: null, items: [] });
 
 // ---------- database rows -> objects used by the screens ----------
-const toOrder = (r) => ({
+export const toOrder = (r) => ({
   id: r.id,
+  userId: r.user_id,
   storeId: r.store_id,
   storeName: r.store_name,
+  team: r.team,
+  customerName: r.customer_name,
+  customerPhone: r.customer_phone,
   items: r.items,
   subtotal: Number(r.subtotal),
   fee: Number(r.fee),
@@ -26,6 +25,8 @@ const toOrder = (r) => ({
   status: r.status,
   statusTimes: r.status_times || {},
   courier: r.courier,
+  courierId: r.courier_id,
+  courierPhone: r.courier_phone,
   rating: r.rating,
   comment: r.comment,
   createdAt: r.created_at,
@@ -117,7 +118,7 @@ export function AppProvider({ children }) {
     return () => clearTimeout(timer); // cleanup: a newer change replaces this save
   }, [cart, loaded, user?.id]);
 
-  // Live updates of the user's orders (e.g. status changes), with cleanup
+  // Live updates of the user's orders (the store and the courier change the status), with cleanup
   useEffect(() => {
     if (!loaded) return;
     const channel = supabase
@@ -130,18 +131,6 @@ export function AppProvider({ children }) {
       supabase.removeChannel(channel);
     };
   }, [loaded, user?.id, loadOrders]);
-
-  // Simulated order tracking: while an order is in progress, ask the server every
-  // 2 seconds to move it forward (it changes status every 6 seconds), with cleanup.
-  const hasActiveOrder = orders.some((o) => isActive(o.status));
-  useEffect(() => {
-    if (!loaded || !hasActiveOrder) return;
-    const timer = setInterval(async () => {
-      const { data, error } = await supabase.rpc('advance_orders');
-      if (!error && data > 0) loadOrders().catch(() => {});
-    }, TRACKING_POLL_MS);
-    return () => clearInterval(timer);
-  }, [loaded, hasActiveOrder, loadOrders]);
 
   const cartCount = cart.items.reduce((sum, i) => sum + i.qty, 0);
   const cartSubtotal = cart.items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
@@ -202,7 +191,7 @@ export function AppProvider({ children }) {
     return null;
   };
 
-  // Cancels an order that is still "Received": stock back, wallet refunded
+  // Cancels an order the store has not confirmed yet ("Received"): stock back, wallet refunded
   const cancelOrder = async (id) => {
     const { data, error } = await supabase.rpc('cancel_order', { p_order_id: id });
     if (error) {

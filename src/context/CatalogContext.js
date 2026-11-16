@@ -49,7 +49,20 @@ const toStore = (r) => ({
   open: r.open,
   close: r.close,
   sortOrder: r.sort_order,
+  team: r.team || r.id, // store team that handles its orders (the Coffee Corner belongs to the Cafeteria team)
 });
+
+// One entry per store team, named after its main store: [{ id, name, icon, color, storeIds }]
+export function teamsOf(stores) {
+  const teams = [];
+  stores.forEach((s) => {
+    let t = teams.find((x) => x.id === s.team);
+    if (!t) teams.push((t = { id: s.team, name: s.name, icon: s.icon, color: s.color, storeIds: [] }));
+    if (s.id === s.team) Object.assign(t, { name: s.name, icon: s.icon, color: s.color });
+    t.storeIds.push(s.id);
+  });
+  return teams;
+}
 const fromStore = (s) => ({
   id: s.id,
   name: s.name,
@@ -175,7 +188,7 @@ export function CatalogProvider({ children }) {
   // Adds the store if it has no id yet, otherwise updates it
   const saveStore = (store) => {
     const id = store.id || `store-${makeId('')}`;
-    const full = { ...store, id };
+    const full = { ...store, id, team: store.team || id };
     run(
       (c) => {
         const exists = c.stores.some((s) => s.id === id);
@@ -223,17 +236,6 @@ export function CatalogProvider({ children }) {
     );
   };
 
-  // ---------- Couriers (admin) ----------
-  const addCourier = (name) => {
-    const clean = name.trim();
-    if (!clean || catalog.couriers.includes(clean)) return false;
-    run((c) => ({ ...c, couriers: [...c.couriers, clean].sort() }), supabase.from('couriers').insert({ name: clean }));
-    return true;
-  };
-
-  const removeCourier = (name) =>
-    run((c) => ({ ...c, couriers: c.couriers.filter((n) => n !== name) }), supabase.from('couriers').delete().eq('name', name));
-
   // Restore the original data (server function, admins only)
   const resetCatalog = async () => {
     const error = await run(null, supabase.rpc('reset_catalog'));
@@ -244,6 +246,7 @@ export function CatalogProvider({ children }) {
   const value = useMemo(
     () => ({
       ...catalog,
+      teams: teamsOf(catalog.stores),
       ready,
       loadError,
       refresh,
@@ -254,8 +257,6 @@ export function CatalogProvider({ children }) {
       saveProduct,
       deleteProduct,
       setStock,
-      addCourier,
-      removeCourier,
       resetCatalog,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
