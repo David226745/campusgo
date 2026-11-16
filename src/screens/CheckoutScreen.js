@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { cartStockProblems, useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, Row } from '../components/UI';
+import CampusMapPicker from '../components/CampusMapPicker';
 import RoomPicker, { isValidRoom } from '../components/RoomPicker';
 import { getSlotState, isStoreOpen, slotLabel } from '../utils/time';
 import { deliveryFeeFor, MIN_ORDER, money } from '../utils/helpers';
@@ -37,12 +38,14 @@ export default function CheckoutScreen({ navigation }) {
   // A new building: keep the room only if it belongs to that building
   const chooseBuilding = (id) => {
     setBuildingId(id);
+    setErrors((current) => ({ ...current, building: undefined, room: undefined }));
     if (!isValidRoom(id, room, catalog.rooms)) setRoom('');
   };
 
   const applySaved = (loc) => {
     setBuildingId(loc.buildingId);
     setRoom(loc.room);
+    setErrors((current) => ({ ...current, building: undefined, room: undefined }));
   };
 
   const validate = () => {
@@ -119,35 +122,9 @@ export default function CheckoutScreen({ navigation }) {
             </View>
           </>
         ) : null}
-        <Text style={styles.small}>Building</Text>
-        {/* Grid of tiles: 48% wide each, wrapping onto several rows */}
-        <View style={styles.grid}>
-          {catalog.buildings.map((b) => {
-            const selected = buildingId === b.id;
-            return (
-              <TouchableOpacity
-                key={b.id}
-                style={[styles.tile, selected && styles.tileSelected]}
-                activeOpacity={0.75}
-                onPress={() => chooseBuilding(b.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`${b.name}, ${b.description}`}
-              >
-                <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text>
-                <Text style={[styles.tileName, selected && styles.onSelected]} numberOfLines={1}>
-                  {b.name}
-                </Text>
-                <Text style={[styles.tileDesc, selected && styles.onSelected]} numberOfLines={1}>
-                  {b.description}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
+        <CampusMapPicker value={buildingId} onChange={chooseBuilding} error={errors.building} />
         <View style={{ marginTop: spacing.md }}>
-          <RoomPicker buildingId={buildingId} value={room} onChange={setRoom} error={errors.room} />
+          <RoomPicker buildingId={buildingId} value={room} onChange={(next) => { setRoom(next); setErrors((current) => ({ ...current, room: undefined })); }} error={errors.room} />
         </View>
       </Card>
 
@@ -265,13 +242,6 @@ const makeStyles = (colors) =>
     stepTitle: { flex: 1, fontSize: 19, fontWeight: '800', color: colors.text, marginLeft: spacing.md },
     small: { fontSize: 13, color: colors.muted, marginBottom: 8, fontWeight: '600' },
     chips: { flexDirection: 'row', flexWrap: 'wrap' },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
-    tile: { width: '48%', backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
-    tileSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-    tileLetter: { fontSize: 22, fontWeight: '900', color: colors.text },
-    tileName: { fontSize: 14, fontWeight: '800', color: colors.text, marginTop: 2 },
-    tileDesc: { fontSize: 11, color: colors.muted, marginTop: 1 },
-    onSelected: { color: colors.onPrimary },
     error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm, fontWeight: '600', lineHeight: 18 },
     pay: {
       flexDirection: 'row',
