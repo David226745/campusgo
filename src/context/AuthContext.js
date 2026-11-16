@@ -1,11 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import data from '../data/campus.json';
-import { db, isRefusal } from '../data/db';
-
-const USERS_KEY = 'campusgo2:users'; // copy of the accounts kept on the phone
-const SESSION_KEY = 'campusgo2:session';
-const PENDING_KEY = 'campusgo2:pendingUsers'; // accounts created while the database was unreachable
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { check, errorMessage, supabase } from '../lib/supabase';
+import { useTheme } from './ThemeContext';
 
 // Roles: 'student' and 'staff' use the ordering app, 'admin' gets the admin panel
 export const ROLES = ['student', 'staff', 'admin'];
@@ -13,168 +8,190 @@ export const roleOf = (u) => u?.role || (u?.faculty === 'Staff' ? 'staff' : 'stu
 
 const AuthContext = createContext(null);
 
+// Database row (profiles table) -> object used by the screens
+const toUser = (row) => ({
+  id: row.id,
+  email: row.email,
+  fullName: row.full_name,
+  studentId: row.student_id,
+  faculty: row.faculty,
+  phone: row.phone,
+  role: row.role,
+  darkMode: row.dark_mode,
+});
+
 /**
- * Accounts are stored in the local database (server/db.json, see server/db-server.js).
- * The phone also keeps a copy in AsyncStorage, so the app still works when the
- * database is not running: accounts created meanwhile are sent to it the next
- * time it is reachable.
+ * Accounts are Supabase Auth users. Each one has a row in the `profiles` table
+ * with the CampusGo details (name, student ID, faculty, phone, role, wallet).
+ * The session is kept on the phone, so the user stays signed in.
  */
 export function AuthProvider({ children }) {
-  const [users, setUsers] = useState([]);
   const [user, setUser] = useState(null);
+  const [users, setUsers] = useState([]); // all accounts, loaded for admins only
   const [loading, setLoading] = useState(true);
-  const [dbOnline, setDbOnline] = useState(false);
+  const [dbOnline, setDbOnline] = useState(true);
+  const { setDarkMode } = useTheme();
 
-  const saveLocal = async (list) => {
-    setUsers(list);
-    await AsyncStorage.setItem(USERS_KEY, JSON.stringify(list));
+  const loadProfile = useCallback(
+    async (userId) => {
+      const row = check(await supabase.from('profiles').select('*').eq('id', userId).single());
+      const profile = toUser(row);
+      setUser(profile);
+      setDarkMode(!!profile.darkMode); // the theme saved with the account
+      return profile;
+    },
+    [setDarkMode]
+  );
+
+  // Dark mode switch: change the screen right away and save the choice in Supabase
+  const setDarkPreference = async (enabled) => {
+    setDarkMode(enabled);
+    if (!user) return;
+    setUser((u) => ({ ...u, darkMode: enabled }));
+    const { error } = await supabase.from('profiles').update({ dark_mode: enabled }).eq('id', user.id);
+    if (error) console.warn('Could not save the theme:', errorMessage(error));
   };
 
-  const readPending = async () => JSON.parse((await AsyncStorage.getItem(PENDING_KEY)) || '[]');
-  const addPending = async (email) => {
-    const pending = await readPending();
-    if (!pending.includes(email)) await AsyncStorage.setItem(PENDING_KEY, JSON.stringify([...pending, email]));
-  };
-
-  // Load the accounts: from the database when it answers, otherwise from the phone's copy
-  const loadUsers = async () => {
-    const raw = await AsyncStorage.getItem(USERS_KEY);
-    let local = raw ? JSON.parse(raw) : [];
-    // Make sure the demo student and the admin accounts always exist
-    const seeds = [data.demoUser, data.adminUser].filter((s) => !local.some((u) => u.email === s.email));
-    if (seeds.length) local = [...seeds, ...local];
-
+  const refreshUsers = useCallback(async () => {
     try {
-      let remote = await db.listUsers();
-      // Send the accounts that were created while the database was unreachable
-      for (const email of await readPending()) {
-        const waiting = local.find((u) => u.email === email);
-        if (waiting && !remote.some((u) => u.email === email)) {
-          try {
-            remote = [...remote, await db.createUser(waiting)];
-          } catch (err) {
-            if (!isRefusal(err)) throw err; // unreachable again: keep it for next time
-          }
-        }
-      }
-      await AsyncStorage.removeItem(PENDING_KEY);
+      const rows = check(await supabase.from('profiles').select('*').order('created_at'));
+      setUsers(rows.map(toUser));
       setDbOnline(true);
-      await saveLocal(remote); // the database is the reference
-      return remote;
-    } catch {
-      setDbOnline(false);
-      await saveLocal(local);
-      return local;
+    } catch (e) {
+      setDbOnline(!/fetch|network/i.test(e.message || ''));
     }
-  };
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const list = await loadUsers();
-        const session = await AsyncStorage.getItem(SESSION_KEY);
-        if (session) setUser(list.find((u) => u.email === session) || null);
-      } finally {
-        setLoading(false);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Returns an error message, or null on success
+  // On start: restore the saved session, then follow sign-in / sign-out events
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data.session && active) await loadProfile(data.session.user.id);
+        setDbOnline(true);
+      } catch (e) {
+        // the session may be invalid (e.g. the account was deleted): start signed out
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        setDbOnline(!/fetch|network/i.test(e.message || ''));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setUsers([]);
+      }
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe(); // cleanup
+    };
+  }, [loadProfile]);
+
+  // Admins see every account
+  useEffect(() => {
+    if (user?.role === 'admin') refreshUsers();
+  }, [user?.role, refreshUsers]);
+
+  // ---------- Sign in / sign up / sign out (they return an error message, or null) ----------
   const login = async (email, password) => {
-    const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!found || found.password !== password) return 'Incorrect email or password.';
-    setUser(found);
-    await AsyncStorage.setItem(SESSION_KEY, found.email);
-    return null;
-  };
-
-  // Checks shared by sign-up and the admin "add account" form
-  const checkUnique = (form) => {
-    const email = form.email.trim().toLowerCase();
-    if (users.some((u) => u.email.toLowerCase() === email)) return 'An account with this email already exists.';
-    if (users.some((u) => u.studentId === form.studentId)) return 'This ID is already registered.';
-    return null;
-  };
-
-  /**
-   * Saves a new account in the database (server/db.json) and on the phone.
-   * Returns { error } when the account is refused, otherwise { user }.
-   */
-  const createAccount = async (account) => {
-    const err = checkUnique(account);
-    if (err) return { error: err };
-
-    let saved = account;
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) return errorMessage(error);
     try {
-      saved = await db.createUser(account); // written to db.json
+      await loadProfile(data.user.id);
       setDbOnline(true);
+      return null;
     } catch (e) {
-      if (isRefusal(e)) return { error: e.message }; // e.g. email already used on another phone
-      setDbOnline(false); // database not running: keep the account on the phone for now
-      await addPending(account.email);
+      return errorMessage(e);
     }
-    await saveLocal([...users, saved]);
-    return { user: saved };
-  };
-
-  // Applies a change to an account, in the database and on the phone
-  const patchAccount = async (email, patch) => {
-    const updated = users.map((u) => (u.email === email ? { ...u, ...patch, email } : u));
-    try {
-      await db.updateUser(email, patch);
-      setDbOnline(true);
-    } catch (e) {
-      if (!isRefusal(e)) setDbOnline(false);
-    }
-    await saveLocal(updated);
-    return updated.find((u) => u.email === email);
   };
 
   const signup = async (form) => {
-    const account = { ...form, email: form.email.trim().toLowerCase(), role: form.faculty === 'Staff' ? 'staff' : 'student' };
-    const result = await createAccount(account);
-    if (result.error) return result.error;
-    setUser(result.user);
-    await AsyncStorage.setItem(SESSION_KEY, result.user.email);
-    return null;
-  };
-
-  // Update profile fields of the logged-in user (email stays the same: it identifies the account)
-  const updateUser = async (patch) => {
-    setUser(await patchAccount(user.email, patch));
-  };
-
-  // ---------- Admin: manage accounts ----------
-  const addUser = async (form) => {
-    const result = await createAccount({ ...form, email: form.email.trim().toLowerCase() });
-    return result.error || null;
-  };
-
-  const updateUserByEmail = async (email, patch) => {
-    const updated = await patchAccount(email, patch);
-    if (user?.email === email) setUser(updated);
-    return null;
-  };
-
-  // Deletes the account and its saved data (cart, wallet, orders). An admin cannot delete themselves.
-  const deleteUser = async (email) => {
-    if (email === user?.email) return 'You cannot delete your own account.';
-    try {
-      await db.deleteUser(email);
-      setDbOnline(true);
-    } catch (e) {
-      if (!isRefusal(e)) setDbOnline(false);
-    }
-    await saveLocal(users.filter((u) => u.email !== email));
-    await AsyncStorage.removeItem(`campusgo2:data:${email}`);
-    return null;
+    const { error } = await supabase.rpc('register_user', {
+      p_email: form.email.trim().toLowerCase(),
+      p_password: form.password,
+      p_full_name: form.fullName,
+      p_student_id: form.studentId,
+      p_faculty: form.faculty,
+      p_phone: form.phone,
+    });
+    if (error) return errorMessage(error);
+    return login(form.email, form.password); // sign in with the new account
   };
 
   const logout = async () => {
+    // 'local': sign out on this phone only (the same account may be open on another phone)
+    await supabase.auth.signOut({ scope: 'local' });
     setUser(null);
-    await AsyncStorage.removeItem(SESSION_KEY);
+    setDarkMode(false);
+  };
+
+  // Own profile: name, faculty, phone, and optionally the password
+  // (patch.password + patch.currentPassword). Returns an error message, or null.
+  const updateUser = async ({ password, currentPassword, ...fields }) => {
+    try {
+      if (password) {
+        // check the current password by signing in with it
+        const { error } = await supabase.auth.signInWithPassword({ email: user.email, password: currentPassword || '' });
+        if (error) return 'Current password is incorrect.';
+        check(await supabase.auth.updateUser({ password }));
+      }
+      check(
+        await supabase
+          .from('profiles')
+          .update({ full_name: fields.fullName, faculty: fields.faculty, phone: fields.phone })
+          .eq('id', user.id)
+      );
+      await loadProfile(user.id);
+      return null;
+    } catch (e) {
+      return errorMessage(e);
+    }
+  };
+
+  // ---------- Admin: manage accounts (return an error message, or null) ----------
+  const addUser = async (form) => {
+    const { error } = await supabase.rpc('admin_create_user', {
+      p_email: form.email.trim().toLowerCase(),
+      p_password: form.password,
+      p_full_name: form.fullName,
+      p_student_id: form.studentId,
+      p_faculty: form.faculty,
+      p_phone: form.phone,
+      p_role: form.role,
+    });
+    if (error) return errorMessage(error);
+    await refreshUsers();
+    return null;
+  };
+
+  const updateUserByEmail = async (email, patch) => {
+    const target = users.find((u) => u.email === email);
+    if (!target) return 'Account not found.';
+    const { error } = await supabase.rpc('admin_update_user', {
+      p_user_id: target.id,
+      p_full_name: patch.fullName,
+      p_faculty: patch.faculty,
+      p_phone: patch.phone,
+      p_role: patch.role,
+      p_password: patch.password || null,
+    });
+    if (error) return errorMessage(error);
+    await refreshUsers();
+    if (target.id === user.id) await loadProfile(user.id);
+    return null;
+  };
+
+  // Deletes the account and its orders, wallet and saved locations
+  const deleteUser = async (email) => {
+    const target = users.find((u) => u.email === email);
+    if (!target) return 'Account not found.';
+    const { error } = await supabase.rpc('admin_delete_user', { p_user_id: target.id });
+    if (error) return errorMessage(error);
+    setUsers((list) => list.filter((u) => u.id !== target.id));
+    return null;
   };
 
   return (
@@ -184,7 +201,9 @@ export function AuthProvider({ children }) {
         users,
         loading,
         dbOnline,
-        refreshUsers: loadUsers,
+        refreshUsers,
+        reloadProfile: () => (user ? loadProfile(user.id) : null),
+        setDarkPreference,
         login,
         signup,
         logout,

@@ -36,14 +36,16 @@ Opening hours and delivery slots use the current time. To demo outside campus ho
 
 ```
 App.js                         Navigation: login stack, user tabs, admin tabs (one stack per tab)
-src/data/campus.json           Mock data: 4 stores, 31 products, 6 buildings, 6 delivery slots, print prices, photo addresses, seed accounts
 src/theme.js                   Light and dark color palettes, radii, spacing, shadow
 src/components/AppHeader.js    Custom header with the back arrow, used by every stack
 src/components/UI.js           Buttons, inputs, chips, badges, cards, Photo (web image with fallback)
-src/context/ThemeContext.js    Light and dark themes with a saved device preference
-src/context/AuthContext.js     Login / sign-up / session, roles, admin account management (AsyncStorage)
-src/context/CatalogContext.js  Stores, products, couriers: seeded from the JSON, editable by the admin (AsyncStorage)
-src/context/AppContext.js      Cart, wallet, orders, saved locations (AsyncStorage, per user)
+src/context/ThemeContext.js    Light and dark themes (the choice is saved with the account)
+src/lib/supabase.js            Supabase client (URL and key come from .env)
+src/context/AuthContext.js     Login / sign-up / session with Supabase Auth, roles, admin account management
+src/context/CatalogContext.js  Stores, products, buildings, slots, couriers, faculties, printing prices from Supabase; admin edits; live updates
+src/context/AppContext.js      Cart, orders, wallet and saved locations from Supabase (with live updates)
+supabase/seed.sql              Original catalog and demo accounts (also run by the admin's "Reset catalog")
+tests/backend.test.mjs         Automated test of the whole backend (npm run test:backend)
 src/screens/admin/             Admin panel screens
 src/utils/time.js           Opening hours, slot availability
 src/utils/helpers.js        Money format, delivery fee rules, dialogs
@@ -69,30 +71,69 @@ src/screens/                All screens
 
 See [USER_GUIDE.md](USER_GUIDE.md) for the step-by-step user guide.
 
-## Local database (accounts)
+## Backend (Supabase)
 
-Accounts are stored in a JSON file, `server/db.json`, managed by a small database server (`server/db-server.js`). It uses only Node's built-in modules, so there is nothing to install.
+The app's data lives in a Supabase project named **CampusGo** (PostgreSQL database + authentication). Nothing has to be started on the computer: the app talks to Supabase over the internet, so it also works with `npx expo start --tunnel`.
 
-Start it in a second terminal, next to `npx expo start`:
+The connection settings are in `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). The publishable key is meant to be in the app; the data is protected by the security rules below. Restart `npx expo start` after changing `.env`.
+
+### Tables
+
+| Table | Content |
+|---|---|
+| `profiles` | One row per account: name, email, 8-digit ID, faculty, phone, role (student / staff / admin), wallet balance. Linked to the Supabase Auth user, which holds the (hashed) password. |
+| `stores`, `products` | The catalog. `products.stock` is the available quantity. Deleting a store deletes its products. |
+| `buildings`, `delivery_slots`, `couriers`, `settings` | Delivery locations, class-break slots, delivery staff, printing prices |
+| `orders` | Orders with their items, totals, delivery place and time, status and the time of each status |
+| `wallet_transactions` | Top-ups, payments and refunds |
+| `saved_locations` | Each user's saved classrooms |
+
+### Security rules (Row Level Security)
+
+- Anyone can read the catalog; only admins can change stores, products and couriers. The Printing Office cannot be deleted.
+- Students see only their own profile, orders, wallet history and saved locations. Admins see all accounts.
+- On their own profile, a student can only change name, faculty and phone. Role, wallet balance, email and ID are protected.
+- Orders and the wallet can't be written directly at all: they change only through the server functions, so prices, stock and balances can't be tampered with from the app.
+
+### Server functions
+
+Called from the app with `supabase.rpc(...)`. Each one runs as a single transaction.
+
+| Function | What it does |
+|---|---|
+| `register_user` | Sign-up: checks the `@ua.edu.lb` email, 8-digit ID, phone and password, refuses duplicates, creates the account with a $20 welcome credit. No confirmation email is sent. |
+| `place_order` | Checks and locks the stock (two students can't buy the same last item), checks the minimum order and the wallet, takes the stock, charges the wallet, picks a courier, saves the order |
+| `cancel_order` | Only while "Received": puts the stock back and refunds the wallet |
+| `advance_orders` | Simulated tracking: moves the user's orders to the next status every 6 seconds; the app calls it every 2 seconds while an order is in progress |
+| `rate_order` | 1–5 stars and a comment, once, after delivery |
+| `top_up` | Simulated wallet top-up of $5, $10, $20 or $50 |
+| `admin_create_user`, `admin_update_user`, `admin_delete_user` | Admin account management (an admin can't delete themselves or remove their own admin role) |
+| `reset_catalog` | Admin: restores the original catalog from `supabase/seed.sql` |
+
+The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**.
+
+### Everything is in Supabase
+
+There are no local JSON files or local databases: accounts, catalog, faculties, cart, orders, wallet, saved locations and the dark-mode choice are all stored in Supabase. The only thing kept on the phone is the sign-in token, so the user stays signed in. The app has no offline copy: without internet it shows "Cannot load the stores" with a **Try again** button.
+
+**Live updates:** when stock, stores, couriers or an order change, Supabase tells every open app right away (Realtime), and the catalog is also reloaded every 30 seconds.
+
+### Working as a team
+
+Everyone who runs this project uses the **same** Supabase database, because the connection settings are in `.env`, which is part of the repository. An account or order created on one phone is visible on the others.
+
+1. Your teammate clones the repository, runs `npm install`, then `npx expo start`.
+2. To see the tables in the Supabase dashboard, invite them: Supabase dashboard → Organization **CampusGo** → **Team** → **Invite member**.
+3. To check data: dashboard → **Table Editor** (e.g. `profiles` for accounts, `orders` for orders). Accounts are also listed under **Authentication → Users**.
+
+### Tests
+
+`tests/backend.test.mjs` checks 85 scenarios against the real database, through the same API the app uses: sign-up rules, sign-in, catalog, cart, ordering (stock, wallet, minimum order, two students buying the last item at the same time), cancelling and refunds, tracking, rating, wallet, saved locations, password change, live updates, admin actions, and every security rule (what a student, a teammate and a signed-out visitor can and cannot do). It creates its own test accounts and deletes them at the end.
 
 ```bash
-npm run db
+npm run test:backend
 ```
-
-- When someone creates an account (sign-up, or the admin's "New account"), it is written to `server/db.json`. Edits and deletions are saved there too.
-- The app finds the database automatically at the same address as the Expo dev server, on port 3001. If it can't, set `DB_HOST` in `src/config.js` to the IP address the server prints when it starts.
-- The login screen and the admin's Settings tab show whether the database is connected. Tap the status to retry.
-- If the database isn't running, the app still works: accounts are kept on the phone and sent to `db.json` the next time the database is reachable.
-- The phone and the computer must be on the same Wi-Fi. `npx expo start --tunnel` does not reach the database.
-- Passwords are stored as plain text because this is a mock database for a course project; a real app must never do that.
-
-| Request | What it does |
-|---|---|
-| `GET /users` | List all accounts |
-| `POST /users` | Create an account (409 if the email or ID is already used) |
-| `PUT /users/:email` | Update an account |
-| `DELETE /users/:email` | Delete an account |
 
 ## Colors
 
-The app follows a 60 / 30 / 10 rule, defined in `src/theme.js`: warm cream `#FBF7F0` for backgrounds, deep aubergine `#2D1B3D` for headers, feature cards, the navigation bar and text, and electric lime `#C8F53B` for main buttons, the active tab, the tracking dot and badges.
+The app uses the Antonine University theme, defined in `src/theme.js`: white backgrounds and the university blue `#0F5CA8` for headers, buttons, the active tab and badges, with a dark mode in deeper blues. The university logo (`assets/ua/`) is used on the welcome and login screens, the app icon and the splash screen.

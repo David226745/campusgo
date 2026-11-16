@@ -4,8 +4,8 @@ import KeyboardScroll from '../../components/KeyboardScroll';
 import { AppButton, Card, Chip, FormInput } from '../../components/UI';
 import { useAuth } from '../../context/AuthContext';
 import { EMAIL_DOMAIN } from './LoginScreen';
-import campus from '../../data/campus.json';
 import { spacing } from '../../theme';
+import { useCatalog } from '../../context/CatalogContext';
 import { useStyles } from '../../context/ThemeContext';
 
 const initial = { fullName: '', email: '', studentId: '', faculty: '', phone: '', password: '', confirm: '' };
@@ -27,6 +27,7 @@ function validate(f) {
 
 export default function SignUpScreen() {
   const styles = useStyles(makeStyles);
+  const { faculties } = useCatalog(); // list stored in Supabase (settings table)
   const { signup } = useAuth();
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -89,7 +90,7 @@ export default function SignUpScreen() {
         <Text style={styles.group}>Faculty</Text>
         {/* flexWrap: the chips wrap onto several lines */}
         <View style={styles.chips}>
-          {campus.faculties.map((f) => (
+          {faculties.map((f) => (
             <Chip key={f} label={f} selected={form.faculty === f} onPress={() => set('faculty')(f)} />
           ))}
         </View>

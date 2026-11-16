@@ -1,180 +1,218 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { check, errorMessage, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { stockOf, useCatalog } from './CatalogContext';
-import { makeId } from '../utils/helpers';
 
 export const ORDER_STEPS = ['Received', 'Preparing', 'On the way', 'Delivered'];
-export const STEP_INTERVAL_MS = 6000; // simulated: status changes every 6 seconds
+export const STEP_INTERVAL_MS = 6000; // simulated: status changes every 6 seconds (on the server)
+const TRACKING_POLL_MS = 2000; // how often the app asks the server to move active orders forward
 
 const isActive = (status) => status !== 'Delivered' && status !== 'Cancelled';
+const emptyCart = () => ({ storeId: null, items: [] });
 
-const emptyState = () => ({
-  cart: { storeId: null, items: [] },
-  wallet: {
-    balance: 20,
-    transactions: [
-      { id: makeId('T'), type: 'credit', amount: 20, label: 'Welcome credit', date: new Date().toISOString() },
-    ],
-  },
-  orders: [],
-  locations: [],
+// ---------- database rows -> objects used by the screens ----------
+const toOrder = (r) => ({
+  id: r.id,
+  storeId: r.store_id,
+  storeName: r.store_name,
+  items: r.items,
+  subtotal: Number(r.subtotal),
+  fee: Number(r.fee),
+  total: Number(r.total),
+  building: r.building,
+  room: r.room,
+  slot: r.slot,
+  payment: r.payment,
+  status: r.status,
+  statusTimes: r.status_times || {},
+  courier: r.courier,
+  rating: r.rating,
+  comment: r.comment,
+  createdAt: r.created_at,
 });
+const toTransaction = (r) => ({ id: r.id, type: r.type, amount: Number(r.amount), label: r.label, date: r.created_at });
+const toLocation = (r) => ({ id: r.id, label: r.label, buildingId: r.building_id, room: r.room });
 
 const AppContext = createContext(null);
 
+/**
+ * Data of the signed-in user, all stored in Supabase:
+ * cart, orders, wallet and saved locations.
+ */
 export function AppProvider({ children }) {
   const { user } = useAuth();
   const catalog = useCatalog();
-  const [state, setState] = useState(emptyState());
-  // Which user's data is currently in `state` (avoids saving one user's data under another key)
-  const [loadedKey, setLoadedKey] = useState(null);
-  const key = user ? `campusgo2:data:${user.email}` : null;
-  const loaded = key !== null && loadedKey === key;
+  const [cart, setCart] = useState(emptyCart());
+  const [orders, setOrders] = useState([]);
+  const [wallet, setWallet] = useState({ balance: 0, transactions: [] });
+  const [locations, setLocations] = useState([]);
+  const [loadedFor, setLoadedFor] = useState(null); // id of the user whose data is loaded
+  const loaded = !!user && loadedFor === user.id;
+  const cartFromServer = useRef(false); // true while the cart is being set from Supabase (no need to save it back)
 
-  // Load the data of the logged-in user
+  // ---------- loading ----------
+  const loadOrders = useCallback(async () => {
+    const rows = check(await supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }));
+    setOrders(rows.map(toOrder));
+  }, [user?.id]);
+
+  const loadWallet = useCallback(async () => {
+    const [profile, transactions] = await Promise.all([
+      supabase.from('profiles').select('wallet_balance').eq('id', user.id).single(),
+      supabase.from('wallet_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+    ]).then((results) => results.map(check));
+    setWallet({ balance: Number(profile.wallet_balance), transactions: transactions.map(toTransaction) });
+  }, [user?.id]);
+
+  const loadCart = useCallback(async () => {
+    const row = check(await supabase.from('carts').select('store_id, items').eq('user_id', user.id).maybeSingle());
+    cartFromServer.current = true;
+    setCart(row ? { storeId: row.store_id, items: row.items || [] } : emptyCart());
+  }, [user?.id]);
+
+  const loadLocations = useCallback(async () => {
+    const rows = check(await supabase.from('saved_locations').select('*').eq('user_id', user.id).order('created_at'));
+    setLocations(rows.map(toLocation));
+  }, [user?.id]);
+
   useEffect(() => {
-    if (!key) return;
+    if (!user) {
+      setOrders([]);
+      setWallet({ balance: 0, transactions: [] });
+      setLocations([]);
+      setCart(emptyCart());
+      setLoadedFor(null);
+      return;
+    }
     let active = true;
-    AsyncStorage.getItem(key).then((raw) => {
-      if (!active) return;
-      setState(raw ? JSON.parse(raw) : emptyState());
-      setLoadedKey(key);
-    });
+    (async () => {
+      try {
+        await Promise.all([loadCart(), loadOrders(), loadWallet(), loadLocations()]);
+      } catch (e) {
+        console.warn('Could not load your data:', errorMessage(e));
+      } finally {
+        if (active) setLoadedFor(user.id);
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [key]);
+  }, [user?.id, loadCart, loadOrders, loadWallet, loadLocations]);
 
-  // Persist cart, wallet, orders and locations whenever they change
+  // Save the cart in Supabase after each change (grouped: at most one save every 400 ms)
   useEffect(() => {
-    if (loaded) AsyncStorage.setItem(key, JSON.stringify(state));
-  }, [state, key, loaded]);
+    if (!loaded) return;
+    if (cartFromServer.current) {
+      cartFromServer.current = false; // this change came from Supabase itself
+      return;
+    }
+    const timer = setTimeout(() => {
+      supabase
+        .from('carts')
+        .upsert({ user_id: user.id, store_id: cart.storeId, items: cart.items, updated_at: new Date().toISOString() })
+        .then(({ error }) => {
+          if (error) console.warn('Could not save the cart:', errorMessage(error));
+        });
+    }, 400);
+    return () => clearTimeout(timer); // cleanup: a newer change replaces this save
+  }, [cart, loaded, user?.id]);
 
-  // Simulated order tracking: every active order moves to its next status
-  // STEP_INTERVAL_MS after its previous one. Runs app-wide (not only on the
-  // tracking screen) so orders keep progressing while the user browses.
-  const hasActiveOrder = state.orders.some((o) => isActive(o.status));
+  // Live updates of the user's orders (e.g. status changes), with cleanup
+  useEffect(() => {
+    if (!loaded) return;
+    const channel = supabase
+      .channel(`orders-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` }, () =>
+        loadOrders().catch(() => {})
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loaded, user?.id, loadOrders]);
+
+  // Simulated order tracking: while an order is in progress, ask the server every
+  // 2 seconds to move it forward (it changes status every 6 seconds), with cleanup.
+  const hasActiveOrder = orders.some((o) => isActive(o.status));
   useEffect(() => {
     if (!loaded || !hasActiveOrder) return;
-    const timer = setInterval(() => {
-      setState((s) => {
-        const now = Date.now();
-        let changed = false;
-        const orders = s.orders.map((o) => {
-          if (!isActive(o.status)) return o;
-          const last = new Date(o.statusTimes?.[o.status] || o.createdAt).getTime();
-          if (now - last < STEP_INTERVAL_MS) return o;
-          changed = true;
-          const next = ORDER_STEPS[ORDER_STEPS.indexOf(o.status) + 1];
-          return { ...o, status: next, statusTimes: { ...o.statusTimes, [next]: new Date(now).toISOString() } };
-        });
-        return changed ? { ...s, orders } : s;
-      });
-    }, 1000);
-    return () => clearInterval(timer); // cleanup when no order is active or the user logs out
-  }, [loaded, hasActiveOrder]);
+    const timer = setInterval(async () => {
+      const { data, error } = await supabase.rpc('advance_orders');
+      if (!error && data > 0) loadOrders().catch(() => {});
+    }, TRACKING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [loaded, hasActiveOrder, loadOrders]);
 
-  const cart = state.cart;
   const cartCount = cart.items.reduce((sum, i) => sum + i.qty, 0);
   const cartSubtotal = cart.items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
 
-  // ---------- Cart ----------
+  // ---------- Cart (on the phone) ----------
   // Returns 'other_store' if the cart already contains items from another store.
   const addToCart = (storeId, item, { replace = false } = {}) => {
     if (!replace && cart.storeId && cart.storeId !== storeId && cart.items.length > 0) {
       return 'other_store';
     }
-    setState((s) => {
-      const base = replace || s.cart.storeId !== storeId ? [] : s.cart.items;
+    setCart((c) => {
+      const base = replace || c.storeId !== storeId ? [] : c.items;
       const existing = base.find((i) => i.key === item.key);
-      const items = existing
-        ? base.map((i) => (i.key === item.key ? { ...i, qty: i.qty + item.qty } : i))
-        : [...base, item];
-      return { ...s, cart: { storeId, items } };
+      const items = existing ? base.map((i) => (i.key === item.key ? { ...i, qty: i.qty + item.qty } : i)) : [...base, item];
+      return { storeId, items };
     });
     return 'ok';
   };
 
   const updateQty = (itemKey, delta) =>
-    setState((s) => {
-      const items = s.cart.items
-        .map((i) => (i.key === itemKey ? { ...i, qty: i.qty + delta } : i))
-        .filter((i) => i.qty > 0);
-      return { ...s, cart: { storeId: items.length ? s.cart.storeId : null, items } };
+    setCart((c) => {
+      const items = c.items.map((i) => (i.key === itemKey ? { ...i, qty: i.qty + delta } : i)).filter((i) => i.qty > 0);
+      return { storeId: items.length ? c.storeId : null, items };
     });
 
   const removeItem = (itemKey) => updateQty(itemKey, -Infinity);
+  const clearCart = () => setCart(emptyCart());
 
-  const clearCart = () => setState((s) => ({ ...s, cart: { storeId: null, items: [] } }));
-
-  // ---------- Orders ----------
-  const placeOrder = ({ store, building, room, slot, payment, subtotal, fee, total }) => {
-    const order = {
-      id: makeId('CG'),
-      storeId: store.id,
-      storeName: store.name,
-      items: cart.items,
-      subtotal,
-      fee,
-      total,
-      building,
-      room,
-      slot,
-      payment,
-      status: 'Received',
-      courier: catalog.couriers.length ? catalog.couriers[Math.floor(Math.random() * catalog.couriers.length)] : 'Campus courier',
-      createdAt: new Date().toISOString(),
-      rating: null,
-      comment: '',
-    };
-    order.statusTimes = { Received: order.createdAt }; // time each status was reached
-    setState((s) => {
-      let wallet = s.wallet;
-      if (payment === 'wallet') {
-        wallet = {
-          balance: +(wallet.balance - total).toFixed(2),
-          transactions: [
-            { id: makeId('T'), type: 'debit', amount: total, label: `Order ${order.id} – ${store.name}`, date: order.createdAt },
-            ...wallet.transactions,
-          ],
-        };
-      }
-      return { ...s, wallet, orders: [order, ...s.orders], cart: { storeId: null, items: [] } };
+  // ---------- Orders (server functions) ----------
+  // Places the order on the server: checks and takes the stock, charges the wallet.
+  // Returns { order } or { error }.
+  const placeOrder = async ({ store, building, room, slot, payment }) => {
+    const { data, error } = await supabase.rpc('place_order', {
+      p_store_id: store.id,
+      p_items: cart.items,
+      p_building: building,
+      p_room: room,
+      p_slot: slot,
+      p_payment: payment,
     });
-    catalog.adjustStock(order.items, -1); // the ordered quantities leave the stock
-    return order;
+    if (error) {
+      catalog.refresh(); // the stock may have changed
+      return { error: errorMessage(error) };
+    }
+    const order = toOrder(data);
+    setOrders((list) => [order, ...list]);
+    setCart(emptyCart());
+    loadWallet().catch(() => {});
+    catalog.refresh(); // new stock quantities
+    return { order };
   };
 
-  const updateOrder = (id, patch) =>
-    setState((s) => ({ ...s, orders: s.orders.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
+  // Rating after delivery (the only change a student can make to an order)
+  const updateOrder = async (id, { rating, comment }) => {
+    const { data, error } = await supabase.rpc('rate_order', { p_order_id: id, p_rating: rating, p_comment: comment || '' });
+    if (error) return errorMessage(error);
+    setOrders((list) => list.map((o) => (o.id === id ? toOrder(data) : o)));
+    return null;
+  };
 
-  const cancelOrder = (id) => {
-    const cancelled = state.orders.find((o) => o.id === id);
-    if (!cancelled || cancelled.status !== 'Received') return;
-    catalog.adjustStock(cancelled.items, +1); // put the quantities back in stock
-    setState((s) => {
-      const order = s.orders.find((o) => o.id === id);
-      if (!order || order.status !== 'Received') return s;
-      let wallet = s.wallet;
-      if (order.payment === 'wallet') {
-        wallet = {
-          balance: +(wallet.balance + order.total).toFixed(2),
-          transactions: [
-            { id: makeId('T'), type: 'credit', amount: order.total, label: `Refund – order ${order.id}`, date: new Date().toISOString() },
-            ...wallet.transactions,
-          ],
-        };
-      }
-      const now = new Date().toISOString();
-      return {
-        ...s,
-        wallet,
-        orders: s.orders.map((o) =>
-          o.id === id ? { ...o, status: 'Cancelled', statusTimes: { ...o.statusTimes, Cancelled: now } } : o
-        ),
-      };
-    });
+  // Cancels an order that is still "Received": stock back, wallet refunded
+  const cancelOrder = async (id) => {
+    const { data, error } = await supabase.rpc('cancel_order', { p_order_id: id });
+    if (error) {
+      loadOrders().catch(() => {});
+      return errorMessage(error);
+    }
+    setOrders((list) => list.map((o) => (o.id === id ? toOrder(data) : o)));
+    loadWallet().catch(() => {});
+    catalog.refresh();
+    return null;
   };
 
   // Copy the items of a previous order into the cart.
@@ -191,33 +229,42 @@ export function AppProvider({ children }) {
       used[p.id] = (used[p.id] || 0) + qty;
       items.push({ ...i, qty });
     });
-    setState((s) => ({ ...s, cart: { storeId: items.length ? order.storeId : null, items } }));
+    setCart({ storeId: items.length ? order.storeId : null, items });
     return items.length;
   };
 
   // ---------- Wallet ----------
-  const topUp = (amount) =>
-    setState((s) => ({
-      ...s,
-      wallet: {
-        balance: +(s.wallet.balance + amount).toFixed(2),
-        transactions: [
-          { id: makeId('T'), type: 'credit', amount, label: 'Wallet top-up', date: new Date().toISOString() },
-          ...s.wallet.transactions,
-        ],
-      },
-    }));
+  const topUp = async (amount) => {
+    const { error } = await supabase.rpc('top_up', { p_amount: amount });
+    if (error) return errorMessage(error);
+    await loadWallet();
+    return null;
+  };
 
   // ---------- Saved locations ----------
-  const addLocation = (loc) =>
-    setState((s) => ({ ...s, locations: [...s.locations, { id: makeId('L'), ...loc }] }));
+  const addLocation = async (loc) => {
+    const { data, error } = await supabase
+      .from('saved_locations')
+      .insert({ user_id: user.id, label: loc.label, building_id: loc.buildingId, room: loc.room })
+      .select()
+      .single();
+    if (error) return errorMessage(error);
+    setLocations((list) => [...list, toLocation(data)]);
+    return null;
+  };
 
-  const removeLocation = (id) =>
-    setState((s) => ({ ...s, locations: s.locations.filter((l) => l.id !== id) }));
+  const removeLocation = async (id) => {
+    setLocations((list) => list.filter((l) => l.id !== id));
+    const { error } = await supabase.from('saved_locations').delete().eq('id', id);
+    if (error) loadLocations().catch(() => {});
+  };
 
   const value = useMemo(
     () => ({
-      ...state,
+      cart,
+      orders,
+      wallet,
+      locations,
       loaded,
       cartCount,
       cartSubtotal,
@@ -232,9 +279,10 @@ export function AppProvider({ children }) {
       topUp,
       addLocation,
       removeLocation,
+      reloadOrders: loadOrders,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, loaded, catalog]
+    [cart, orders, wallet, locations, loaded, catalog]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

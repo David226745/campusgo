@@ -37,16 +37,25 @@ export default function OrderTrackingScreen({ route }) {
       order.payment === 'wallet' ? `${money(order.total)} will be refunded to your wallet.` : 'This cannot be undone.',
       [
         { text: 'Keep order', style: 'cancel' },
-        { text: 'Cancel order', style: 'destructive', onPress: () => cancelOrder(order.id) },
+        {
+          text: 'Cancel order',
+          style: 'destructive',
+          onPress: async () => {
+            // refused by the server if the order has moved past "Received" meanwhile
+            const err = await cancelOrder(order.id);
+            if (err) showDialog('Cannot cancel', err);
+          },
+        },
       ]
     );
 
-  const submitRating = () => {
+  const submitRating = async () => {
     if (!stars) {
       showDialog('Rating', 'Please choose between 1 and 5 stars.');
       return;
     }
-    updateOrder(order.id, { rating: stars, comment: comment.trim() });
+    const err = await updateOrder(order.id, { rating: stars, comment: comment.trim() });
+    if (err) showDialog('Rating', err);
   };
 
   const header = (

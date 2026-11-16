@@ -1,31 +1,20 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import campus from '../data/campus.json';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { check, errorMessage, supabase } from '../lib/supabase';
 import { makeId } from '../utils/helpers';
+import { useAuth } from './AuthContext';
 
-// The campus catalog (stores, products, couriers, ...).
-// It starts from the mock JSON file and is saved in AsyncStorage, so the admin's changes persist.
-const CATALOG_KEY = 'campusgo2:catalog';
-
-const seed = () => ({
-  stores: campus.stores,
-  products: campus.products,
-  buildings: campus.buildings,
-  deliverySlots: campus.deliverySlots,
-  printPrices: campus.printPrices,
-  couriers: campus.couriers,
-});
+// The campus catalog (stores, products, buildings, slots, couriers, printing prices)
+// comes from the Supabase database. Everyone can read it; only admins can change it.
 
 // Stores that the app relies on and that cannot be deleted
 export const PROTECTED_STORES = ['printing'];
 
-// Available quantity of a product. Products saved before quantities existed
-// only have `inStock`, so they fall back to a default quantity.
-const DEFAULT_STOCK = 20;
+const REFRESH_MS = 30000; // reload the catalog regularly so stock quantities stay up to date
+
+// Available quantity of a product
 export function stockOf(product) {
   if (!product) return 0;
-  if (typeof product.stock === 'number') return Math.max(0, product.stock);
-  return product.inStock ? DEFAULT_STOCK : 0;
+  return Math.max(0, product.stock || 0);
 }
 
 // How many units of a product are already in a cart (all option variants together)
@@ -34,7 +23,7 @@ export function qtyInCart(cart, productId, exceptKey) {
 }
 
 // Products of the cart that are wanted in a larger quantity than what is available
-// (e.g. the admin lowered the quantity, or another order took the last ones).
+// (e.g. the admin lowered the quantity, or another student took the last ones).
 export function cartStockProblems(cart, products) {
   const wanted = {};
   cart.items.forEach((i) => {
@@ -46,106 +35,218 @@ export function cartStockProblems(cart, products) {
     .filter((p) => p.wanted > p.available);
 }
 
+// ---------- database rows <-> objects used by the screens ----------
+const toStore = (r) => ({
+  id: r.id,
+  name: r.name,
+  category: r.category,
+  description: r.description,
+  icon: r.icon,
+  color: r.color,
+  cover: r.cover,
+  prepTime: r.prep_time,
+  openDays: r.open_days,
+  open: r.open,
+  close: r.close,
+  sortOrder: r.sort_order,
+});
+const fromStore = (s) => ({
+  id: s.id,
+  name: s.name,
+  category: s.category,
+  description: s.description || '',
+  icon: s.icon,
+  color: s.color,
+  cover: s.cover || '',
+  prep_time: s.prepTime,
+  open_days: s.openDays,
+  open: s.open,
+  close: s.close,
+  sort_order: s.sortOrder ?? 100,
+});
+const toProduct = (r) => ({
+  id: r.id,
+  storeId: r.store_id,
+  category: r.category,
+  name: r.name,
+  emoji: r.emoji,
+  image: r.image,
+  price: Number(r.price),
+  stock: r.stock,
+  inStock: r.stock > 0,
+  description: r.description,
+  options: r.options || [],
+});
+const fromProduct = (p) => ({
+  id: p.id,
+  store_id: p.storeId,
+  category: p.category,
+  name: p.name,
+  emoji: p.emoji,
+  image: p.image || '',
+  price: p.price,
+  stock: Math.max(0, Math.floor(p.stock ?? 0)),
+  description: p.description || '',
+  options: p.options || [],
+});
+
+// Empty catalog, until the first download from Supabase finishes
+const empty = () => ({
+  stores: [],
+  products: [],
+  buildings: [],
+  deliverySlots: [],
+  couriers: [],
+  faculties: [],
+  heroImage: '',
+  printPrices: { bw: 0, color: 0, binding: { none: 0, staple: 0, spiral: 0 }, maxPages: 0 },
+});
+
 const CatalogContext = createContext(null);
 
 export function CatalogProvider({ children }) {
-  const [catalog, setCatalog] = useState(seed());
+  const { user } = useAuth();
+  const [catalog, setCatalog] = useState(empty());
   const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(null); // set when Supabase cannot be reached
 
-  useEffect(() => {
-    AsyncStorage.getItem(CATALOG_KEY).then((raw) => {
-      if (raw) {
-        const saved = { ...seed(), ...JSON.parse(raw) };
-        // Catalogs saved before quantities existed: take the quantity from the mock data
-        saved.products = saved.products.map((p) => {
-          if (typeof p.stock === 'number') return p;
-          const original = campus.products.find((o) => o.id === p.id);
-          return { ...p, stock: p.inStock ? (original?.stock || DEFAULT_STOCK) : 0 };
-        });
-        setCatalog(saved);
-      }
+  // Downloads the whole catalog (5 small tables + the printing prices)
+  const refresh = useCallback(async () => {
+    try {
+      const [stores, products, buildings, slots, couriers, settings] = await Promise.all([
+        supabase.from('stores').select('*').order('sort_order').order('name'),
+        supabase.from('products').select('*').order('id'),
+        supabase.from('buildings').select('*').order('id'),
+        supabase.from('delivery_slots').select('*').order('start_time'),
+        supabase.from('couriers').select('name').order('name'), // empty before signing in
+        supabase.from('settings').select('*'),
+      ]).then((results) => results.map(check));
+      const setting = (key, otherwise) => settings.find((s) => s.key === key)?.value ?? otherwise;
+      setCatalog({
+        stores: stores.map(toStore),
+        products: products.map(toProduct),
+        buildings,
+        deliverySlots: slots.map((s) => ({ id: s.id, start: s.start_time, end: s.end_time })),
+        couriers: couriers.map((c) => c.name),
+        faculties: setting('faculties', []),
+        heroImage: setting('heroImage', ''),
+        printPrices: setting('printPrices', empty().printPrices),
+      });
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(errorMessage(e));
+    } finally {
       setReady(true);
-    });
+    }
   }, []);
 
+  // Load at start and again when the user changes. Then:
+  // - live updates: Supabase tells the app when another phone changes stock, stores or couriers
+  // - a full reload every 30 seconds, in case a live update was missed
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(CATALOG_KEY, JSON.stringify(catalog));
-  }, [catalog, ready]);
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
+    const channel = supabase
+      .channel(`catalog-${user?.id || 'guest'}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stores' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'couriers' }, refresh)
+      .subscribe();
+    return () => {
+      clearInterval(timer); // cleanup
+      supabase.removeChannel(channel);
+    };
+  }, [refresh, user?.id]);
 
-  // ---------- Stores ----------
+  // Runs a change on the server; the screen is updated right away (optimistic update)
+  // and the catalog is downloaded again if the server refuses the change.
+  const run = async (localChange, request) => {
+    if (localChange) setCatalog(localChange);
+    const { error } = await request;
+    if (error) {
+      console.warn(errorMessage(error));
+      refresh();
+      return errorMessage(error);
+    }
+    return null;
+  };
+
+  // ---------- Stores (admin) ----------
   // Adds the store if it has no id yet, otherwise updates it
   const saveStore = (store) => {
     const id = store.id || `store-${makeId('')}`;
-    setCatalog((c) => {
-      const exists = c.stores.some((s) => s.id === id);
-      const stores = exists ? c.stores.map((s) => (s.id === id ? { ...s, ...store, id } : s)) : [...c.stores, { ...store, id }];
-      return { ...c, stores };
-    });
+    const full = { ...store, id };
+    run(
+      (c) => {
+        const exists = c.stores.some((s) => s.id === id);
+        return { ...c, stores: exists ? c.stores.map((s) => (s.id === id ? { ...s, ...full } : s)) : [...c.stores, full] };
+      },
+      supabase.from('stores').upsert(fromStore(full))
+    );
     return id;
   };
 
-  // Deleting a store also deletes its products
+  // Deleting a store also deletes its products (on the server: "on delete cascade")
   const deleteStore = (id) => {
     if (PROTECTED_STORES.includes(id)) return false;
-    setCatalog((c) => ({
-      ...c,
-      stores: c.stores.filter((s) => s.id !== id),
-      products: c.products.filter((p) => p.storeId !== id),
-    }));
+    run(
+      (c) => ({ ...c, stores: c.stores.filter((s) => s.id !== id), products: c.products.filter((p) => p.storeId !== id) }),
+      supabase.from('stores').delete().eq('id', id)
+    );
     return true;
   };
 
-  // ---------- Products ----------
+  // ---------- Products (admin) ----------
   const saveProduct = (product) => {
     const id = product.id || makeId('p');
-    setCatalog((c) => {
-      const exists = c.products.some((p) => p.id === id);
-      const products = exists
-        ? c.products.map((p) => (p.id === id ? { ...p, ...product, id } : p))
-        : [...c.products, { options: [], ...product, id }];
-      return { ...c, products };
-    });
+    const full = { options: [], ...product, id };
+    run(
+      (c) => {
+        const exists = c.products.some((p) => p.id === id);
+        const item = { ...full, inStock: (full.stock || 0) > 0 };
+        return { ...c, products: exists ? c.products.map((p) => (p.id === id ? { ...p, ...item } : p)) : [...c.products, item] };
+      },
+      supabase.from('products').upsert(fromProduct(full))
+    );
     return id;
   };
 
-  const deleteProduct = (id) => setCatalog((c) => ({ ...c, products: c.products.filter((p) => p.id !== id) }));
+  const deleteProduct = (id) =>
+    run((c) => ({ ...c, products: c.products.filter((p) => p.id !== id) }), supabase.from('products').delete().eq('id', id));
 
   // Set the available quantity of a product (0 = out of stock)
   const setStock = (id, qty) => {
     const stock = Math.max(0, Math.floor(qty));
-    setCatalog((c) => ({ ...c, products: c.products.map((p) => (p.id === id ? { ...p, stock, inStock: stock > 0 } : p)) }));
+    return run(
+      (c) => ({ ...c, products: c.products.map((p) => (p.id === id ? { ...p, stock, inStock: stock > 0 } : p)) }),
+      supabase.from('products').update({ stock }).eq('id', id)
+    );
   };
 
-  // Change quantities after an order: sign -1 removes the ordered items from the
-  // stock, sign +1 puts them back (cancelled order). Printing jobs have no stock.
-  const adjustStock = (items, sign) =>
-    setCatalog((c) => ({
-      ...c,
-      products: c.products.map((p) => {
-        const ordered = items.filter((i) => i.productId === p.id).reduce((sum, i) => sum + i.qty, 0);
-        if (!ordered) return p;
-        const stock = Math.max(0, stockOf(p) + sign * ordered);
-        return { ...p, stock, inStock: stock > 0 };
-      }),
-    }));
-
-  // ---------- Couriers (delivery staff) ----------
+  // ---------- Couriers (admin) ----------
   const addCourier = (name) => {
     const clean = name.trim();
     if (!clean || catalog.couriers.includes(clean)) return false;
-    setCatalog((c) => ({ ...c, couriers: [...c.couriers, clean] }));
+    run((c) => ({ ...c, couriers: [...c.couriers, clean].sort() }), supabase.from('couriers').insert({ name: clean }));
     return true;
   };
 
-  const removeCourier = (name) => setCatalog((c) => ({ ...c, couriers: c.couriers.filter((n) => n !== name) }));
+  const removeCourier = (name) =>
+    run((c) => ({ ...c, couriers: c.couriers.filter((n) => n !== name) }), supabase.from('couriers').delete().eq('name', name));
 
-  // Restore the original mock data
-  const resetCatalog = () => setCatalog(seed());
+  // Restore the original data (server function, admins only)
+  const resetCatalog = async () => {
+    const error = await run(null, supabase.rpc('reset_catalog'));
+    if (!error) await refresh();
+    return error;
+  };
 
   const value = useMemo(
     () => ({
       ...catalog,
       ready,
+      loadError,
+      refresh,
       getStore: (id) => catalog.stores.find((s) => s.id === id),
       getProduct: (id) => catalog.products.find((p) => p.id === id),
       saveStore,
@@ -153,13 +254,12 @@ export function CatalogProvider({ children }) {
       saveProduct,
       deleteProduct,
       setStock,
-      adjustStock,
       addCourier,
       removeCourier,
       resetCatalog,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog, ready]
+    [catalog, ready, loadError, refresh]
   );
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;

@@ -1,0 +1,474 @@
+/**
+ * CampusGo – end-to-end test of the Supabase backend.
+ *
+ * Runs every scenario through the same API the app uses (publishable key + sign-in),
+ * with two students (like two teammates on two phones) and the admin.
+ * It creates its own test accounts and data, and removes them at the end.
+ *
+ *   npm run test:backend
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+
+// ---------- settings (read from the app's .env) ----------
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const env = Object.fromEntries(
+  fs
+    .readFileSync(path.join(root, '.env'), 'utf8')
+    .split('\n')
+    .filter((l) => l.includes('=') && !l.trim().startsWith('#'))
+    .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()])
+);
+const URL = env.EXPO_PUBLIC_SUPABASE_URL;
+const KEY = env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const ADMIN = { email: 'admin@ua.edu.lb', password: 'admin1234' }; // demo admin (seed data)
+
+// Each test client gets its own session key: several clients run in this one process,
+// and with a shared key, signing out one of them would sign out the others.
+let clientCount = 0;
+const client = () =>
+  createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: `campusgo-test-${++clientCount}` } });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const run = Date.now().toString().slice(-6); // makes test emails / IDs unique
+const testStudent = (n) => ({
+  email: `test.${run}.${n}@ua.edu.lb`,
+  password: `pass${run}1`,
+  fullName: `Test Student ${n}`,
+  studentId: `9${run}${n}`.slice(0, 8).padEnd(8, '0'),
+  faculty: 'Engineering',
+  phone: '71000000',
+});
+
+// ---------- tiny test framework ----------
+let passed = 0;
+const failures = [];
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (e) {
+    failures.push({ name, error: e.message });
+    console.log(`  ✗ ${name}\n      ${e.message}`);
+  }
+}
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+// The call must fail, with an error message containing `part`
+async function refused(promise, part) {
+  const { error, data } = await promise;
+  assert(error, `expected an error containing "${part}", but it succeeded (${JSON.stringify(data)?.slice(0, 120)})`);
+  if (part) assert(error.message.toLowerCase().includes(part.toLowerCase()), `wrong error: "${error.message}" (expected "${part}")`);
+}
+// The call must succeed; returns its data
+async function ok(promise) {
+  const { error, data } = await promise;
+  if (error) throw new Error(error.message);
+  return data;
+}
+const section = (title) => console.log(`\n${title}`);
+
+// ---------- helpers ----------
+async function signUp(c, s) {
+  return c.rpc('register_user', {
+    p_email: s.email,
+    p_password: s.password,
+    p_full_name: s.fullName,
+    p_student_id: s.studentId,
+    p_faculty: s.faculty,
+    p_phone: s.phone,
+  });
+}
+async function signIn(c, email, password) {
+  const { data, error } = await c.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(`sign-in ${email}: ${error.message}`);
+  return data.user;
+}
+const stockOf = async (c, id) => (await ok(c.from('products').select('stock').eq('id', id).single())).stock;
+const balanceOf = async (c, userId) => Number((await ok(c.from('profiles').select('wallet_balance').eq('id', userId).single())).wallet_balance);
+const line = (product, qty, unitPrice = product.price) => ({
+  key: `${product.id}|`,
+  productId: product.id,
+  name: product.name,
+  emoji: '🧪',
+  details: '',
+  unitPrice: Number(unitPrice),
+  qty,
+});
+const order = (c, storeId, items, payment = 'wallet') =>
+  c.rpc('place_order', { p_store_id: storeId, p_items: items, p_building: 'Building B', p_room: '204', p_slot: '15:45–16:00', p_payment: payment });
+
+// ======================================================================
+const guest = client(); // not signed in
+const a = client(); // student A (you)
+const b = client(); // student B (your teammate)
+const admin = client();
+const A = testStudent(1);
+const B = testStudent(2);
+let userA;
+let userB;
+const TEST_STORE = `test-store-${run}`;
+const createdUsers = [];
+
+console.log(`CampusGo backend test – ${URL}`);
+
+section('1. Sign-up');
+await test('rejects an email that is not @ua.edu.lb', () => refused(signUp(guest, { ...A, email: `x${run}@gmail.com` }), 'ua.edu.lb'));
+await test('rejects a short password', () => refused(signUp(guest, { ...A, password: 'abc1' }), 'at least 8'));
+await test('rejects a password without a number', () => refused(signUp(guest, { ...A, password: 'abcdefghij' }), 'number'));
+await test('rejects an ID that is not 8 digits', () => refused(signUp(guest, { ...A, studentId: '123' }), '8 digits'));
+await test('rejects an invalid phone number', () => refused(signUp(guest, { ...A, phone: '12' }), 'Lebanese'));
+await test('creates student A', async () => {
+  await ok(signUp(guest, A));
+  createdUsers.push(A.email);
+});
+await test('creates student B (teammate)', async () => {
+  await ok(signUp(guest, B));
+  createdUsers.push(B.email);
+});
+await test('rejects the same email twice', () => refused(signUp(guest, { ...A, studentId: '88888888' }), 'already exists'));
+await test('rejects the same student ID twice', () => refused(signUp(guest, { ...A, email: `other.${run}@ua.edu.lb` }), 'already registered'));
+
+section('2. Sign-in');
+await test('rejects a wrong password', async () => {
+  const { error } = await client().auth.signInWithPassword({ email: A.email, password: 'wrongpass1' });
+  assert(error, 'wrong password was accepted');
+});
+await test('student A signs in', async () => {
+  userA = await signIn(a, A.email, A.password);
+});
+await test('student B signs in', async () => {
+  userB = await signIn(b, B.email, B.password);
+});
+await test('admin signs in', () => signIn(admin, ADMIN.email, ADMIN.password));
+await test('new account has a profile, $20 and a welcome credit', async () => {
+  const p = await ok(a.from('profiles').select('*').eq('id', userA.id).single());
+  assert(p.full_name === A.fullName && p.role === 'student', `profile: ${JSON.stringify(p)}`);
+  assert(Number(p.wallet_balance) === 20, `balance ${p.wallet_balance}`);
+  const tx = await ok(a.from('wallet_transactions').select('*').eq('user_id', userA.id));
+  assert(tx.length === 1 && tx[0].label === 'Welcome credit', `transactions: ${tx.length}`);
+});
+
+section('3. Catalog (shared by everyone)');
+let products;
+await test('a signed-out visitor can read stores, products and settings', async () => {
+  const stores = await ok(guest.from('stores').select('*'));
+  products = await ok(guest.from('products').select('*'));
+  const settings = await ok(guest.from('settings').select('*'));
+  assert(stores.length >= 4, `stores: ${stores.length}`);
+  assert(products.length >= 31, `products: ${products.length}`);
+  const keys = settings.map((s) => s.key);
+  for (const k of ['printPrices', 'faculties', 'heroImage']) assert(keys.includes(k), `missing setting ${k}`);
+});
+await test('buildings and delivery slots are available', async () => {
+  assert((await ok(guest.from('buildings').select('*'))).length === 6, 'buildings');
+  assert((await ok(guest.from('delivery_slots').select('*'))).length === 6, 'slots');
+});
+await test('a signed-out visitor cannot see accounts, orders, wallets or carts', async () => {
+  for (const t of ['profiles', 'orders', 'wallet_transactions', 'carts', 'saved_locations']) {
+    const rows = await ok(guest.from(t).select('*'));
+    assert(rows.length === 0, `${t} visible to a visitor (${rows.length} rows)`);
+  }
+});
+await test('a signed-out visitor cannot change the catalog', async () => {
+  await refused(guest.from('stores').insert({ id: `hack-${run}`, name: 'Hack', category: 'X' }));
+  const rows = await ok(guest.from('products').update({ stock: 999 }).eq('id', 'p17').select());
+  assert(rows.length === 0, 'stock changed by a visitor');
+});
+
+section('4. Admin: stores, products, couriers');
+await test('admin creates a test store', () =>
+  ok(admin.from('stores').insert({ id: TEST_STORE, name: `Test Store ${run}`, category: 'Test', open_days: [0, 1, 2, 3, 4, 5, 6], open: '00:00', close: '23:59' })));
+await test('admin creates test products', () =>
+  ok(
+    admin.from('products').insert([
+      { id: `${TEST_STORE}-cheap`, store_id: TEST_STORE, category: 'Test', name: 'Cheap item', price: 1, stock: 10 },
+      { id: `${TEST_STORE}-pricey`, store_id: TEST_STORE, category: 'Test', name: 'Pricey item', price: 30, stock: 5 },
+      { id: `${TEST_STORE}-last`, store_id: TEST_STORE, category: 'Test', name: 'Last item', price: 3, stock: 1 },
+    ])
+  ));
+await test('admin edits a product quantity', async () => {
+  await ok(admin.from('products').update({ stock: 8 }).eq('id', `${TEST_STORE}-cheap`));
+  assert((await stockOf(guest, `${TEST_STORE}-cheap`)) === 8, 'stock not saved');
+});
+await test('the new store and products are visible to the students', async () => {
+  const rows = await ok(b.from('products').select('id').eq('store_id', TEST_STORE));
+  assert(rows.length === 3, `B sees ${rows.length} products`);
+});
+await test('a quantity cannot be negative', () => refused(admin.from('products').update({ stock: -1 }).eq('id', `${TEST_STORE}-cheap`), 'check'));
+await test('the Printing Office cannot be deleted', async () => {
+  const rows = await ok(admin.from('stores').delete().eq('id', 'printing').select());
+  assert(rows.length === 0, 'printing store was deleted');
+});
+await test('admin adds and removes a courier', async () => {
+  await ok(admin.from('couriers').insert({ name: `Test Courier ${run}` }));
+  assert((await ok(a.from('couriers').select('*').eq('name', `Test Courier ${run}`))).length === 1, 'courier not visible');
+  await ok(admin.from('couriers').delete().eq('name', `Test Courier ${run}`));
+});
+const cheap = { id: `${TEST_STORE}-cheap`, name: 'Cheap item', price: 1 };
+const pricey = { id: `${TEST_STORE}-pricey`, name: 'Pricey item', price: 30 };
+const last = { id: `${TEST_STORE}-last`, name: 'Last item', price: 3 };
+
+section('5. Students cannot do admin things');
+await test('student cannot add a store', () => refused(a.from('stores').insert({ id: `hack2-${run}`, name: 'Hack', category: 'X' })));
+await test('student cannot change a quantity', async () => {
+  const rows = await ok(a.from('products').update({ stock: 999 }).eq('id', cheap.id).select());
+  assert(rows.length === 0, 'student changed the stock');
+});
+await test('student cannot delete a product', async () => {
+  const rows = await ok(a.from('products').delete().eq('id', cheap.id).select());
+  assert(rows.length === 0, 'student deleted a product');
+});
+await test('student cannot add a courier', () => refused(a.from('couriers').insert({ name: 'Hacker' })));
+await test('student cannot create accounts', () =>
+  refused(a.rpc('admin_create_user', { p_email: `h${run}@ua.edu.lb`, p_password: 'pass12345', p_full_name: 'Hack Er', p_student_id: '77777777', p_faculty: 'Business', p_phone: '71000000', p_role: 'admin' }), 'Only an admin'));
+await test('student cannot reset the catalog', () => refused(a.rpc('reset_catalog'), 'Only an admin'));
+await test('student cannot delete accounts', () => refused(a.rpc('admin_delete_user', { p_user_id: userB.id }), 'Only an admin'));
+
+section('6. Profile and privacy');
+await test('student edits name, faculty and phone', async () => {
+  await ok(a.from('profiles').update({ full_name: 'Test Student One', faculty: 'Business', phone: '76000000' }).eq('id', userA.id));
+  const p = await ok(a.from('profiles').select('full_name, faculty').eq('id', userA.id).single());
+  assert(p.full_name === 'Test Student One' && p.faculty === 'Business', 'not saved');
+});
+await test('dark mode is saved with the account', async () => {
+  await ok(a.from('profiles').update({ dark_mode: true }).eq('id', userA.id));
+  assert((await ok(a.from('profiles').select('dark_mode').eq('id', userA.id).single())).dark_mode === true, 'not saved');
+});
+await test('student cannot give themselves money', () => refused(a.from('profiles').update({ wallet_balance: 1000 }).eq('id', userA.id), 'only change'));
+await test('student cannot make themselves admin', () => refused(a.from('profiles').update({ role: 'admin' }).eq('id', userA.id), 'only change'));
+await test('student cannot change their email or ID', () => refused(a.from('profiles').update({ student_id: '11111111' }).eq('id', userA.id), 'only change'));
+await test("student B cannot see or edit student A's profile", async () => {
+  assert((await ok(b.from('profiles').select('*').eq('id', userA.id))).length === 0, 'B sees A');
+  const rows = await ok(b.from('profiles').update({ full_name: 'Hacked' }).eq('id', userA.id).select());
+  assert(rows.length === 0, 'B edited A');
+});
+await test('admin sees all accounts', async () => {
+  const rows = await ok(admin.from('profiles').select('email'));
+  const emails = rows.map((r) => r.email);
+  assert(emails.includes(A.email) && emails.includes(B.email), 'test accounts missing');
+});
+
+section('7. Cart (saved online)');
+await test('student A saves a cart', () =>
+  ok(a.from('carts').upsert({ user_id: userA.id, store_id: TEST_STORE, items: [line(cheap, 2)] })));
+await test('the cart is there after signing in again (another phone)', async () => {
+  const other = client();
+  await signIn(other, A.email, A.password);
+  const row = await ok(other.from('carts').select('*').eq('user_id', userA.id).single());
+  assert(row.items.length === 1 && row.items[0].qty === 2, `cart: ${JSON.stringify(row.items)}`);
+  await other.auth.signOut({ scope: 'local' }); // like the app: sign out this phone only
+});
+await test("student B cannot see student A's cart", async () => {
+  assert((await ok(b.from('carts').select('*').eq('user_id', userA.id))).length === 0, 'B sees A’s cart');
+});
+await test("student B cannot write into student A's cart", () => refused(b.from('carts').upsert({ user_id: userA.id, items: [] })));
+
+section('8. Placing orders');
+await test('refuses an order under the $2 minimum', () => refused(order(a, TEST_STORE, [line(cheap, 1)]), 'Minimum order'));
+await test('refuses more than the available quantity', () => refused(order(a, TEST_STORE, [line(cheap, 9)]), 'Not enough in stock'));
+await test('refuses a wallet payment above the balance', () => refused(order(a, TEST_STORE, [line(pricey, 1)]), 'Insufficient wallet'));
+await test('refuses an empty cart', () => refused(order(a, TEST_STORE, []), 'empty'));
+await test('refuses a product from another store', () => refused(order(a, 'cafeteria', [line(cheap, 3)]), 'no longer available'));
+await test('refuses a negative quantity', () => refused(order(a, TEST_STORE, [line(cheap, -5)]), 'Invalid item'));
+await test('refuses an order when signed out', () => refused(order(guest, TEST_STORE, [line(cheap, 3)])));
+let orderA;
+await test('places a wallet order: stock and wallet go down, history updated', async () => {
+  const before = await stockOf(a, cheap.id);
+  orderA = await ok(order(a, TEST_STORE, [line(cheap, 3)]));
+  assert(orderA.status === 'Received' && Number(orderA.total) === 3.5, `order: ${orderA.status} ${orderA.total}`);
+  assert((await stockOf(a, cheap.id)) === before - 3, 'stock not reduced');
+  assert((await balanceOf(a, userA.id)) === 16.5, `balance ${await balanceOf(a, userA.id)}`);
+  const tx = await ok(a.from('wallet_transactions').select('*').eq('user_id', userA.id).eq('type', 'debit'));
+  assert(tx.length === 1 && Number(tx[0].amount) === 3.5, 'payment not recorded');
+});
+await test('the teammate sees the new quantity right away (shared database)', async () => {
+  assert((await stockOf(b, cheap.id)) === 5, `B sees stock ${await stockOf(b, cheap.id)}`);
+});
+await test('free delivery from $10', async () => {
+  const o = await ok(order(b, TEST_STORE, [line(cheap, 1, 10)], 'cash'));
+  assert(Number(o.fee) === 0, `fee ${o.fee}`);
+  await ok(b.rpc('cancel_order', { p_order_id: o.id }));
+});
+await test('a cash order does not touch the wallet', async () => {
+  const before = await balanceOf(b, userB.id);
+  const o = await ok(order(b, TEST_STORE, [line(cheap, 2)], 'cash'));
+  assert((await balanceOf(b, userB.id)) === before, 'wallet changed');
+  await ok(b.rpc('cancel_order', { p_order_id: o.id }));
+});
+await test('a printing job has no stock to check', async () => {
+  const job = { key: 'print-1', productId: 'print-job', name: 'Notes.pdf', details: '10 pages', unitPrice: 2.5, qty: 1 };
+  const o = await ok(order(b, 'printing', [job], 'cash'));
+  await ok(b.rpc('cancel_order', { p_order_id: o.id }));
+});
+await test('two students ordering the last item at the same time: only one gets it', async () => {
+  const [r1, r2] = await Promise.all([order(a, TEST_STORE, [line(last, 1)], 'cash'), order(b, TEST_STORE, [line(last, 1)], 'cash')]);
+  const wins = [r1, r2].filter((r) => !r.error);
+  assert(wins.length === 1, `${wins.length} orders succeeded`);
+  const loser = [r1, r2].find((r) => r.error);
+  assert(/Not enough in stock/.test(loser.error.message), `loser error: ${loser.error.message}`);
+  assert((await stockOf(a, last.id)) === 0, 'stock should be 0');
+});
+
+section('9. Orders are private');
+await test("student B cannot see student A's orders", async () => {
+  assert((await ok(b.from('orders').select('*').eq('id', orderA.id))).length === 0, 'B sees A’s order');
+});
+await test("student B cannot cancel student A's order", () => refused(b.rpc('cancel_order', { p_order_id: orderA.id }), 'not found'));
+await test('orders cannot be written directly (only through the server functions)', async () => {
+  await refused(a.from('orders').insert({ ...orderA, id: `FAKE${run}` }));
+  const rows = await ok(a.from('orders').update({ total: 0 }).eq('id', orderA.id).select());
+  assert(rows.length === 0, 'order total changed');
+});
+await test('admin sees every order', async () => {
+  assert((await ok(admin.from('orders').select('id').eq('id', orderA.id))).length === 1, 'admin cannot see the order');
+});
+
+section('10. Cancelling and refunds');
+await test('cancelling a "Received" order puts the stock back and refunds the wallet', async () => {
+  const o = await ok(order(a, TEST_STORE, [line(cheap, 2)]));
+  const stock = await stockOf(a, cheap.id);
+  const balance = await balanceOf(a, userA.id);
+  const c = await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+  assert(c.status === 'Cancelled', c.status);
+  assert((await stockOf(a, cheap.id)) === stock + 2, 'stock not restored');
+  assert((await balanceOf(a, userA.id)) === balance + 2.5, 'not refunded');
+});
+await test('a cancelled order cannot be cancelled again', async () => {
+  const rows = await ok(a.from('orders').select('id').eq('user_id', userA.id).eq('status', 'Cancelled'));
+  await refused(a.rpc('cancel_order', { p_order_id: rows[0].id }), 'no longer be cancelled');
+});
+
+section('11. Tracking and rating (takes about 20 seconds)');
+let tracked; // a fresh order, so its timing starts now
+await test('a new order starts as "Received"', async () => {
+  tracked = await ok(order(a, TEST_STORE, [line(cheap, 2)], 'cash'));
+  assert(tracked.status === 'Received', tracked.status);
+});
+await test('the order cannot be rated before delivery', () => refused(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 5, p_comment: '' }), 'cannot be rated'));
+await test('status moves Received → Preparing → On the way → Delivered every 6 s', async () => {
+  await sleep(6500);
+  await ok(a.rpc('advance_orders'));
+  let o = await ok(a.from('orders').select('*').eq('id', tracked.id).single());
+  assert(o.status === 'Preparing', `after 6 s: ${o.status}`);
+  await sleep(12500);
+  await ok(a.rpc('advance_orders'));
+  o = await ok(a.from('orders').select('*').eq('id', tracked.id).single());
+  assert(o.status === 'Delivered', `after 19 s: ${o.status}`);
+  for (const s of ['Received', 'Preparing', 'On the way', 'Delivered']) assert(o.status_times[s], `no time for ${s}`);
+});
+await test('a delivered order cannot be cancelled', () => refused(a.rpc('cancel_order', { p_order_id: tracked.id }), 'no longer be cancelled'));
+await test('refuses a rating outside 1–5', () => refused(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 6, p_comment: '' }), '1 and 5'));
+await test('rates the delivered order', async () => {
+  const o = await ok(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 4, p_comment: 'Fast!' }));
+  assert(o.rating === 4 && o.comment === 'Fast!', 'rating not saved');
+});
+await test('an order can only be rated once', () => refused(a.rpc('rate_order', { p_order_id: tracked.id, p_rating: 1, p_comment: '' }), 'cannot be rated'));
+
+section('12. Wallet');
+await test('refuses an amount that is not $5, $10, $20 or $50', () => refused(a.rpc('top_up', { p_amount: 1000 }), 'Choose'));
+await test('top-up adds the money and a transaction', async () => {
+  const before = await balanceOf(a, userA.id);
+  await ok(a.rpc('top_up', { p_amount: 10 }));
+  assert((await balanceOf(a, userA.id)) === before + 10, 'balance not increased');
+});
+
+section('13. Saved locations');
+let locationId;
+await test('student saves a location', async () => {
+  locationId = (await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'My Lab', building_id: 'B', room: '204' }).select().single())).id;
+});
+await test("student B cannot see student A's locations", async () => {
+  assert((await ok(b.from('saved_locations').select('*'))).length === 0, 'B sees A’s locations');
+});
+await test('student cannot save a location for someone else', () => refused(b.from('saved_locations').insert({ user_id: userA.id, label: 'X', building_id: 'A', room: '1' })));
+await test('student deletes their location', async () => {
+  await ok(a.from('saved_locations').delete().eq('id', locationId));
+  assert((await ok(a.from('saved_locations').select('*'))).length === 0, 'not deleted');
+});
+
+section('14. Password change');
+await test('student changes their password and signs in with the new one', async () => {
+  await ok(a.auth.updateUser({ password: `newpass${run}9` }));
+  const { error: oldErr } = await client().auth.signInWithPassword({ email: A.email, password: A.password });
+  assert(oldErr, 'old password still works');
+  await signIn(client(), A.email, `newpass${run}9`);
+  A.password = `newpass${run}9`;
+});
+
+section('15. Live updates (what your teammate sees)');
+await test('student B is notified when the stock changes', async () => {
+  const events = [];
+  const channel = b.channel(`test-${run}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, (p) => events.push(p.new));
+  await new Promise((resolve, reject) => {
+    channel.subscribe((status) => (status === 'SUBSCRIBED' ? resolve() : status === 'CHANNEL_ERROR' ? reject(new Error('subscribe failed')) : null));
+    setTimeout(() => reject(new Error('subscribe timeout')), 10000);
+  });
+  await ok(admin.from('products').update({ stock: 7 }).eq('id', cheap.id));
+  for (let i = 0; i < 20 && !events.some((e) => e.id === cheap.id); i++) await sleep(250);
+  await b.removeChannel(channel);
+  assert(events.some((e) => e.id === cheap.id && e.stock === 7), `no live update received (${events.length} events)`);
+});
+
+section('16. Admin: accounts');
+const C = { ...testStudent(3), role: 'staff' };
+let userCId;
+await test('admin creates an account', async () => {
+  userCId = await ok(
+    admin.rpc('admin_create_user', { p_email: C.email, p_password: C.password, p_full_name: C.fullName, p_student_id: C.studentId, p_faculty: 'Staff', p_phone: C.phone, p_role: 'staff' })
+  );
+  createdUsers.push(C.email);
+  await signIn(client(), C.email, C.password);
+});
+await test('admin changes the role and resets the password', async () => {
+  await ok(admin.rpc('admin_update_user', { p_user_id: userCId, p_full_name: 'Test Staff', p_faculty: 'Staff', p_phone: '71000000', p_role: 'student', p_password: `reset${run}7` }));
+  await signIn(client(), C.email, `reset${run}7`);
+  const p = await ok(admin.from('profiles').select('role').eq('id', userCId).single());
+  assert(p.role === 'student', `role ${p.role}`);
+});
+await test('admin cannot remove their own admin role', async () => {
+  const me = (await admin.auth.getUser()).data.user;
+  await refused(admin.rpc('admin_update_user', { p_user_id: me.id, p_full_name: 'Campus Admin', p_faculty: 'Staff', p_phone: '71000001', p_role: 'student' }), 'own admin');
+});
+await test('admin cannot delete their own account', async () => {
+  const me = (await admin.auth.getUser()).data.user;
+  await refused(admin.rpc('admin_delete_user', { p_user_id: me.id }), 'own account');
+});
+await test('admin deletes an account (and it can no longer sign in)', async () => {
+  await ok(admin.rpc('admin_delete_user', { p_user_id: userCId }));
+  const { error } = await client().auth.signInWithPassword({ email: C.email, password: `reset${run}7` });
+  assert(error, 'deleted account can still sign in');
+  createdUsers.splice(createdUsers.indexOf(C.email), 1);
+});
+
+section('17. Admin: reset catalog');
+await test('reset restores the original quantities', async () => {
+  await ok(admin.from('products').update({ stock: 0 }).eq('id', 'p17'));
+  await ok(admin.rpc('reset_catalog'));
+  assert((await stockOf(guest, 'p17')) === 12, `water stock ${await stockOf(guest, 'p17')}`);
+});
+
+// ---------- cleanup: test store, products and accounts ----------
+section('Cleanup');
+await test('deleting the test store also deletes its products', async () => {
+  await ok(admin.from('stores').delete().eq('id', TEST_STORE));
+  assert((await ok(guest.from('products').select('id').eq('store_id', TEST_STORE))).length === 0, 'products left');
+});
+await test('test accounts deleted (with their orders, wallet and cart)', async () => {
+  const rows = await ok(admin.from('profiles').select('id, email').in('email', createdUsers));
+  for (const r of rows) await ok(admin.rpc('admin_delete_user', { p_user_id: r.id }));
+  const left = await ok(admin.from('profiles').select('id').in('email', [A.email, B.email]));
+  assert(left.length === 0, 'test accounts left');
+  const orders = await ok(admin.from('orders').select('id').in('user_id', [userA.id, userB.id]));
+  assert(orders.length === 0, 'test orders left');
+});
+
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (failures.length) {
+  for (const f of failures) console.log(` - ${f.name}: ${f.error}`);
+  process.exitCode = 1;
+}
+process.exit();

@@ -1,16 +1,17 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import KeyboardScroll from '../../components/KeyboardScroll';
-import campus from '../../data/campus.json';
 import { ROLES, roleOf, useAuth } from '../../context/AuthContext';
 import { useStyles } from '../../context/ThemeContext';
 import { AppButton, Card, Chip, FormInput } from '../../components/UI';
 import { EMAIL_DOMAIN } from '../auth/LoginScreen';
+import { useCatalog } from '../../context/CatalogContext';
 import { spacing } from '../../theme';
 
 // Add a new account, or edit an existing one (route param: email)
 export default function AdminUserFormScreen({ route, navigation }) {
   const styles = useStyles(makeStyles);
+  const { faculties } = useCatalog(); // list stored in Supabase (settings table)
   const { user, users, addUser, updateUserByEmail } = useAuth();
   const existing = route.params?.email ? users.find((u) => u.email === route.params.email) : null;
   const isMe = existing?.email === user.email;
@@ -113,7 +114,7 @@ export default function AdminUserFormScreen({ route, navigation }) {
 
         <Text style={[styles.group, { marginTop: spacing.md }]}>Faculty</Text>
         <View style={styles.chips}>
-          {campus.faculties.map((f) => (
+          {faculties.map((f) => (
             <Chip key={f} label={f} selected={form.faculty === f} onPress={() => set('faculty')(f)} />
           ))}
         </View>

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, FlatList, ImageBackground, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import campus from '../data/campus.json';
 import { useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -45,7 +44,7 @@ export default function HomeScreen({ navigation }) {
   const header = (
     <View>
       {/* Hero: text drawn on top of a photo with ImageBackground */}
-      <ImageBackground source={{ uri: campus.heroImage }} style={styles.hero} imageStyle={styles.heroImage} resizeMode="cover">
+      <ImageBackground source={catalog.heroImage ? { uri: catalog.heroImage } : undefined} style={styles.hero} imageStyle={styles.heroImage} resizeMode="cover">
         <View style={styles.heroOverlay}>
           <Text style={styles.heroHello}>Hi {firstName} 👋</Text>
           <Text style={styles.heroTitle}>
@@ -146,6 +145,13 @@ export default function HomeScreen({ navigation }) {
       ListHeaderComponent={header}
       keyboardShouldPersistTaps="handled"
       ListEmptyComponent={
+        catalog.loadError && !catalog.stores.length ? (
+          // Supabase could not be reached: nothing is stored on the phone, so explain and retry
+          <View style={styles.noResults}>
+            <Text style={styles.noResultsText}>Cannot load the stores. {catalog.loadError}</Text>
+            <Button title="Try again" color={colors.text} onPress={catalog.refresh} />
+          </View>
+        ) : (
         <View style={styles.noResults}>
           <Text style={styles.noResultsText}>No store matches your search.</Text>
           {/* core Button component */}
@@ -158,6 +164,7 @@ export default function HomeScreen({ navigation }) {
             }}
           />
         </View>
+        )
       }
     />
   );

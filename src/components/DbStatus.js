@@ -1,38 +1,40 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useAuth } from '../context/AuthContext';
-import { dbUrl } from '../data/db';
+import { supabase } from '../lib/supabase';
 import { radius, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-// Shows whether the local database (server/db.json) is reachable. Tap to check again.
+// Shows whether the Supabase backend can be reached. Tap to check again.
 export default function DbStatus() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { dbOnline, users, refreshUsers } = useAuth();
-  const [checking, setChecking] = useState(false);
+  const [online, setOnline] = useState(null); // null = checking
+  const [stores, setStores] = useState(0);
 
-  const retry = async () => {
-    setChecking(true);
-    await refreshUsers();
-    setChecking(false);
-  };
+  const ping = useCallback(async () => {
+    setOnline(null);
+    const { count, error } = await supabase.from('stores').select('*', { count: 'exact', head: true });
+    setStores(count || 0);
+    setOnline(!error);
+  }, []);
+
+  useEffect(() => {
+    ping();
+  }, [ping]);
 
   return (
-    <TouchableOpacity style={styles.box} activeOpacity={0.7} onPress={retry} disabled={checking}>
-      {checking ? (
+    <TouchableOpacity style={styles.box} activeOpacity={0.7} onPress={ping} disabled={online === null}>
+      {online === null ? (
         <ActivityIndicator size="small" color={colors.muted} />
       ) : (
-        <View style={[styles.dot, { backgroundColor: dbOnline ? colors.success : colors.danger }]} />
+        <View style={[styles.dot, { backgroundColor: online ? colors.success : colors.danger }]} />
       )}
       <View style={{ flex: 1, marginLeft: spacing.sm }}>
         <Text style={styles.title}>
-          {dbOnline ? `Database connected · ${users.length} accounts` : 'Database offline'}
+          {online === null ? 'Connecting to Supabase…' : online ? `Connected to Supabase · ${stores} stores` : 'Server unreachable'}
         </Text>
         <Text style={styles.sub} numberOfLines={2}>
-          {dbOnline
-            ? `Accounts are saved in server/db.json (${dbUrl()})`
-            : 'Accounts are kept on this phone. Run "npm run db" on the computer, then tap to retry.'}
+          {online === false ? 'Check your internet connection, then tap to retry.' : 'Accounts, orders and stock are stored online.'}
         </Text>
       </View>
     </TouchableOpacity>

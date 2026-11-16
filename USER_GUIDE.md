@@ -178,4 +178,4 @@ Sign in with an admin account (demo: `admin@ua.edu.lb` / `admin1234`). Admins ge
 - **Reset catalog to original data** puts stores, products and couriers back to the mock data. Accounts are not changed.
 - **Log out**.
 
-All changes are saved on the phone and are visible to students right away. For example, a new store appears on their Home screen.
+All changes are saved in the shared Supabase database and appear on every phone right away. For example, a new store appears on their Home screen.

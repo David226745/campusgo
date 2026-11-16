@@ -23,6 +23,7 @@ export default function CheckoutScreen({ navigation }) {
   const [slotId, setSlotId] = useState(null);
   const [payment, setPayment] = useState('wallet');
   const [errors, setErrors] = useState({});
+  const [placing, setPlacing] = useState(false); // waiting for the server
 
   if (!store) return null;
 
@@ -66,19 +67,23 @@ export default function CheckoutScreen({ navigation }) {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Place order',
-          onPress: () => {
-            const order = placeOrder({
+          onPress: async () => {
+            // The server checks the stock and the wallet again and places the order
+            setPlacing(true);
+            const result = await placeOrder({
               store,
               building: building.name,
               room: room.trim(),
               slot: slotLabel(slot),
               payment,
-              subtotal: cartSubtotal,
-              fee,
-              total,
             });
+            setPlacing(false);
+            if (result.error) {
+              setErrors({ form: result.error });
+              return;
+            }
             navigation.popToTop();
-            navigation.navigate('OrderTracking', { orderId: order.id });
+            navigation.navigate('OrderTracking', { orderId: result.order.id });
           },
         },
       ]
@@ -193,7 +198,13 @@ export default function CheckoutScreen({ navigation }) {
       </View>
       {errors.form ? <Text style={[styles.error, { marginTop: spacing.sm }]}>{errors.form}</Text> : null}
 
-      <AppButton title={`Place order · ${money(total)}`} icon="checkmark-circle" onPress={onPlace} style={{ marginTop: spacing.lg }} />
+      <AppButton
+        title={placing ? 'Placing order…' : `Place order · ${money(total)}`}
+        icon="checkmark-circle"
+        onPress={onPlace}
+        disabled={placing}
+        style={{ marginTop: spacing.lg }}
+      />
     </KeyboardScroll>
   );
 }
