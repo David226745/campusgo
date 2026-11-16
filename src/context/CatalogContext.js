@@ -116,6 +116,7 @@ const empty = () => ({
   couriers: [],
   faculties: [],
   heroImage: '',
+  rooms: [], // room numbers per floor, the same in every building: [["1.1", "1.4", ...], ["2.1", ...], ...]
   printPrices: { bw: 0, color: 0, binding: { none: 0, staple: 0, spiral: 0 }, maxPages: 0 },
 });
 
@@ -147,6 +148,7 @@ export function CatalogProvider({ children }) {
         couriers: couriers.map((c) => c.name),
         faculties: setting('faculties', []),
         heroImage: setting('heroImage', ''),
+        rooms: setting('rooms', []),
         printPrices: setting('printPrices', empty().printPrices),
       });
       setLoadError(null);

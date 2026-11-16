@@ -72,6 +72,8 @@ Notes:
 1. Open the **Print** tab.
 2. Tap **Choose a file** and pick the document from your phone or computer: PDF, Word, PowerPoint or an image, up to 25 MB.
    - For a PDF, the number of pages is filled in for you ("12 pages found"). Check it, and change it if needed.
+   - When you tap **Add to cart**, the file is sent to the Printing Office (the button shows **Uploading file…**). Only you, the Printing Office team and the admin can open it. The Printing Office opens it from the order with **Open file to print**; you can open yours from the order tracking screen with **View my file**.
+   - Removing the printing job from your cart deletes the file.
    - Use the arrows button to pick another file, or **×** to remove it.
 3. Enter (or check) the number of pages, and the number of copies.
 4. Choose:
@@ -93,7 +95,12 @@ Limits: pages and copies must be greater than 0, and an order can have at most *
 - The **minimum order** is **$2**.
 
 **Checkout:**
-1. **Delivery location:** choose a building and enter your room number (required). If you have saved locations, tap one to fill both fields.
+1. **Delivery location:** choose a building, then tap your room. Every building has the same rooms, floor by floor:
+   - Floor 1: 1.1, 1.4, 1.5, 1.6, 1.7
+   - Floor 2: 2.1, 2.4, 2.5, 2.6, 2.7
+   - Floor 3: 3.1, 3.4, 3.5, 3.6, 3.7
+
+   The room starts with the building letter: building D, room 1.1 is **D1.1**. If you have saved locations, tap one to fill both.
 2. **Delivery time:** choose a class-break slot. A slot is greyed out if it has already passed or if the store doesn't have enough time to prepare the order.
 3. **Payment:** choose **Campus Wallet** or **Cash on delivery**. Wallet payment is refused if your balance is too low.
 4. Check the summary and tap **Place order**, then confirm.
@@ -125,7 +132,7 @@ The tracking screen opens right after you place an order. You can also open it f
 **Profile:**
 - Shows your name, email, ID, faculty, phone and number of orders.
 - **Edit profile:** change your name, faculty, phone number or password. Your email and ID can't be changed.
-- **Saved delivery locations:** tap **+ Add**, give the location a name (e.g. "My Lab"), then choose a building and a room. Tap the trash icon to delete one.
+- **Saved delivery locations:** tap **+ Add**, give the location a name (e.g. "My Lab"), then choose a building and tap a room (e.g. D1.1). Tap the trash icon to delete one.
 - **Log out** is at the bottom.
 
 **Campus Wallet:**

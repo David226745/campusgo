@@ -6,6 +6,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, FormInput, SectionTitle } from '../components/UI';
+import RoomPicker, { isValidRoom } from '../components/RoomPicker';
 import { money } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
 import { useKeyboardHeight } from '../components/KeyboardScroll';
@@ -34,14 +35,18 @@ export default function ProfileScreen({ navigation }) {
     .toUpperCase();
   const delivered = orders.filter((o) => o.status === 'Delivered').length;
 
-  const saveLocation = () => {
+  const saveLocation = async () => {
     const e = {};
     if (!label.trim()) e.label = 'Give this location a name (e.g. My Lab).';
     if (!buildingId) e.building = 'Choose a building.';
-    if (!room.trim()) e.room = 'Room number is required.';
+    else if (!isValidRoom(buildingId, room, catalog.rooms)) e.room = 'Choose a room.';
     setErrors(e);
     if (Object.keys(e).length) return;
-    addLocation({ label: label.trim(), buildingId, room: room.trim() });
+    const err = await addLocation({ label: label.trim(), buildingId, room });
+    if (err) {
+      setErrors({ room: err });
+      return;
+    }
     setLabel('');
     setBuildingId(null);
     setRoom('');
@@ -103,11 +108,20 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.small}>Building</Text>
           <View style={styles.chips}>
             {catalog.buildings.map((b) => (
-              <Chip key={b.id} label={b.name} selected={buildingId === b.id} onPress={() => setBuildingId(b.id)} />
+              <Chip
+                key={b.id}
+                label={b.name}
+                selected={buildingId === b.id}
+                onPress={() => {
+                  setBuildingId(b.id);
+                  if (!isValidRoom(b.id, room, catalog.rooms)) setRoom('');
+                }}
+              />
             ))}
           </View>
           {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
-          <FormInput label="Room" icon="enter-outline" placeholder="e.g. 204" value={room} onChangeText={setRoom} error={errors.room} autoCapitalize="characters" />
+          <RoomPicker buildingId={buildingId} value={room} onChange={setRoom} error={errors.room} />
+          <View style={{ height: spacing.md }} />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <AppButton title="Cancel" variant="outline" onPress={() => setAdding(false)} style={{ flex: 1 }} />
             <AppButton title="Save" onPress={saveLocation} style={{ flex: 1 }} />
@@ -137,7 +151,7 @@ export default function ProfileScreen({ navigation }) {
               {catalog.buildings.find((b) => b.id === item.buildingId)?.name}, Room {item.room}
             </Text>
           </View>
-          <TouchableOpacity onPress={() => removeLocation(item.id)} hitSlop={8}>
+          <TouchableOpacity onPress={() => removeLocation(item.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${item.label}`}>
             <Ionicons name="trash-outline" size={20} color={colors.danger} />
           </TouchableOpacity>
         </View>

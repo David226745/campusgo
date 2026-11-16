@@ -9,6 +9,8 @@ import { useApp } from '../context/AppContext';
 import { isStoreOpen } from '../utils/time';
 import { money } from '../utils/helpers';
 import { countPdfPages } from '../utils/pdfPages';
+import { uploadPrintFile } from '../lib/printFiles';
+import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import { radius, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
@@ -45,6 +47,8 @@ export default function PrintingScreen({ navigation }) {
   const PRICES = catalog.printPrices;
   const STORE = catalog.getStore('printing'); // protected: the admin can edit it but not delete it
   const { addToCart, cart } = useApp();
+  const { user } = useAuth();
+  const [uploading, setUploading] = useState(false); // sending the file to the Printing Office
   const [file, setFile] = useState(null); // { name, size, uri, mimeType } of the chosen file
   const [reading, setReading] = useState(false); // counting the pages of a PDF
   const [detectedPages, setDetectedPages] = useState(0);
@@ -76,7 +80,8 @@ export default function PrintingScreen({ navigation }) {
       setErrors((e) => ({ ...e, file: `This file is too big (${fileSize(asset.size)}). The maximum is ${MAX_FILE_MB} MB.` }));
       return;
     }
-    setFile({ name: asset.name, size: asset.size, uri: asset.uri, mimeType: asset.mimeType });
+    // asset.file: the browser's File object (web only), uploaded as it is
+    setFile({ name: asset.name, size: asset.size, uri: asset.uri, mimeType: asset.mimeType, file: asset.file });
     setErrors((e) => ({ ...e, file: undefined }));
     setDetectedPages(0);
 
@@ -113,7 +118,26 @@ export default function PrintingScreen({ navigation }) {
     return Object.keys(e).length === 0;
   };
 
-  const add = (replace) => {
+  const add = async (replace) => {
+    // One store per cart: ask first, before uploading anything
+    if (!replace && cart.storeId && cart.storeId !== 'printing' && cart.items.length > 0) {
+      showDialog(
+        'Start a new cart?',
+        'Your cart contains items from another store. Empty it and add this printing job?',
+        [{ text: 'Cancel', style: 'cancel' }, { text: 'Empty cart', style: 'destructive', onPress: () => add(true) }]
+      );
+      return;
+    }
+
+    // Send the file to the Printing Office (private storage)
+    setUploading(true);
+    const uploaded = await uploadPrintFile(user.id, file);
+    setUploading(false);
+    if (uploaded.error) {
+      setErrors({ file: uploaded.error });
+      return;
+    }
+
     const label = `${color === 'bw' ? 'B&W' : 'Color'} · ${sides === 'double' ? 'Double-sided' : 'Single-sided'} · ${
       binding === 'none' ? 'No binding' : binding === 'staple' ? 'Stapled' : 'Spiral'
     }`;
@@ -127,22 +151,16 @@ export default function PrintingScreen({ navigation }) {
       qty: 1,
       fixedQty: true,
       printPages: nPages * nCopies,
+      filePath: uploaded.path, // where the Printing Office finds the file
+      fileName: file.name,
     };
-    const res = addToCart('printing', item, { replace });
-    if (res === 'other_store') {
-      showDialog(
-        'Start a new cart?',
-        'Your cart contains items from another store. Empty it and add this printing job?',
-        [{ text: 'Cancel', style: 'cancel' }, { text: 'Empty cart', style: 'destructive', onPress: () => add(true) }]
-      );
-      return;
-    }
+    addToCart('printing', item, { replace });
     setFile(null);
     setDetectedPages(0);
     setPages('');
     setCopies('1');
     setErrors({});
-    showDialog('Added to cart', 'Your printing job was added to the Printing Office cart.', [
+    showDialog('Added to cart', 'Your file was sent and the printing job was added to your cart.', [
       { text: 'OK' },
       { text: 'View cart', onPress: () => navigation.navigate('CartTab', { screen: 'Cart' }) },
     ], 'cart-outline');
@@ -242,10 +260,11 @@ export default function PrintingScreen({ navigation }) {
       </View>
 
       <AppButton
-        title={open ? 'Add to cart' : 'Printing Office is closed'}
+        title={!open ? 'Printing Office is closed' : uploading ? 'Uploading file…' : 'Add to cart'}
         icon="bag-add-outline"
         onPress={onAdd}
-        disabled={!open}
+        disabled={!open || reading}
+        loading={uploading}
         style={{ marginTop: spacing.lg }}
       />
     </KeyboardScroll>

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { check, errorMessage, supabase } from '../lib/supabase';
+import { deletePrintFiles } from '../lib/printFiles';
 import { useAuth } from './AuthContext';
 import { stockOf, useCatalog } from './CatalogContext';
 
@@ -136,11 +137,19 @@ export function AppProvider({ children }) {
   const cartSubtotal = cart.items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
 
   // ---------- Cart (on the phone) ----------
+  // Uploaded print files of cart lines that are thrown away are deleted from the
+  // server, unless an order still uses them (e.g. a printing job put back by Reorder).
+  const dropFiles = (items) => {
+    const inOrders = new Set(orders.flatMap((o) => o.items.map((i) => i.filePath)));
+    deletePrintFiles(items.map((i) => i.filePath).filter((p) => p && !inOrders.has(p)));
+  };
+
   // Returns 'other_store' if the cart already contains items from another store.
   const addToCart = (storeId, item, { replace = false } = {}) => {
     if (!replace && cart.storeId && cart.storeId !== storeId && cart.items.length > 0) {
       return 'other_store';
     }
+    if (replace || cart.storeId !== storeId) dropFiles(cart.items);
     setCart((c) => {
       const base = replace || c.storeId !== storeId ? [] : c.items;
       const existing = base.find((i) => i.key === item.key);
@@ -156,8 +165,14 @@ export function AppProvider({ children }) {
       return { storeId: items.length ? c.storeId : null, items };
     });
 
-  const removeItem = (itemKey) => updateQty(itemKey, -Infinity);
-  const clearCart = () => setCart(emptyCart());
+  const removeItem = (itemKey) => {
+    dropFiles(cart.items.filter((i) => i.key === itemKey));
+    updateQty(itemKey, -Infinity);
+  };
+  const clearCart = () => {
+    dropFiles(cart.items);
+    setCart(emptyCart());
+  };
 
   // ---------- Orders (server functions) ----------
   // Places the order on the server: checks and takes the stock, charges the wallet.
@@ -218,6 +233,7 @@ export function AppProvider({ children }) {
       used[p.id] = (used[p.id] || 0) + qty;
       items.push({ ...i, qty });
     });
+    dropFiles(cart.items.filter((i) => !items.some((n) => n.filePath && n.filePath === i.filePath)));
     setCart({ storeId: items.length ? order.storeId : null, items });
     return items.length;
   };

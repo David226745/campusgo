@@ -100,7 +100,7 @@ const line = (product, qty, unitPrice = product.price) => ({
   qty,
 });
 const order = (c, storeId, items, payment = 'wallet') =>
-  c.rpc('place_order', { p_store_id: storeId, p_items: items, p_building: 'Building B', p_room: '204', p_slot: '15:45–16:00', p_payment: payment });
+  c.rpc('place_order', { p_store_id: storeId, p_items: items, p_building: 'Building B', p_room: 'B2.4', p_slot: '15:45–16:00', p_payment: payment });
 
 // ======================================================================
 const guest = client(); // not signed in
@@ -276,6 +276,22 @@ await test('refuses an empty cart', () => refused(order(a, TEST_STORE, []), 'emp
 await test('refuses a product from another store', () => refused(order(a, 'cafeteria', [line(cheap, 3)]), 'no longer available'));
 await test('refuses a negative quantity', () => refused(order(a, TEST_STORE, [line(cheap, -5)]), 'Invalid item'));
 await test('refuses an order when signed out', () => refused(order(guest, TEST_STORE, [line(cheap, 3)])));
+const orderTo = (room, building = 'Building B') =>
+  a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: building, p_room: room, p_slot: '15:45–16:00', p_payment: 'cash' });
+await test('the list of rooms is shared in the settings', async () => {
+  const s = await ok(guest.from('settings').select('value').eq('key', 'rooms').single());
+  assert(JSON.stringify(s.value) === JSON.stringify([['1.1', '1.4', '1.5', '1.6', '1.7'], ['2.1', '2.4', '2.5', '2.6', '2.7'], ['3.1', '3.4', '3.5', '3.6', '3.7']]), JSON.stringify(s.value));
+});
+await test('refuses a room that does not exist (D1.2, 204)', async () => {
+  await refused(orderTo('B1.2'), 'Choose a room');
+  await refused(orderTo('204'), 'Choose a room');
+});
+await test('refuses a room of another building (D1.1 in Building B)', () => refused(orderTo('D1.1'), 'Choose a room'));
+await test('accepts a room of the building (Building D, room D3.7)', async () => {
+  const o = await ok(orderTo('D3.7', 'Building D'));
+  assert(o.room === 'D3.7' && o.building === 'Building D', `${o.building} ${o.room}`);
+  await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+});
 let orderA;
 await test('places a wallet order: stock and wallet go down, history updated', async () => {
   const before = await stockOf(a, cheap.id);
@@ -560,6 +576,53 @@ await test('a day without orders gives zeros for every service', async () => {
   assert(r.orders === 0 && Number(r.revenue) === 0 && r.services.length === 3 && r.services.every((x) => Number(x.revenue) === 0), JSON.stringify(r));
 });
 
+section('11c. Files to print (private storage)');
+const PRINT = { email: 'printing@ua.edu.lb', password: 'print1234' }; // Printing Office team (seed data)
+const printTeam = client();
+const filePdf = () => new Blob(['%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF'], { type: 'application/pdf' });
+let filePath;
+await test('the Printing Office team signs in', () => signIn(printTeam, PRINT.email, PRINT.password));
+await test('a student uploads a file into their own folder', async () => {
+  filePath = `${userA.id}/${run}-notes.pdf`;
+  await ok(a.storage.from('print-files').upload(filePath, filePdf(), { contentType: 'application/pdf' }));
+});
+await test("a student cannot upload into someone else's folder", () =>
+  refused(b.storage.from('print-files').upload(`${userA.id}/${run}-hack.pdf`, filePdf(), { contentType: 'application/pdf' })));
+await test('a file that cannot be printed is refused', () =>
+  refused(a.storage.from('print-files').upload(`${userA.id}/${run}-virus.exe`, new Blob(['MZ']), { contentType: 'application/x-msdownload' })));
+await test('a signed-out visitor cannot upload', () =>
+  refused(guest.storage.from('print-files').upload(`${userA.id}/${run}-x.pdf`, filePdf(), { contentType: 'application/pdf' })));
+await test('the owner can open their file', async () => {
+  const data = await ok(a.storage.from('print-files').createSignedUrl(filePath, 60));
+  assert(data.signedUrl, 'no link');
+});
+await test("another student cannot open it", () => refused(b.storage.from('print-files').createSignedUrl(filePath, 60)));
+await test('another store team cannot open it', () => refused(team.storage.from('print-files').createSignedUrl(filePath, 60)));
+await test('the Printing Office team and the admin can open it', async () => {
+  const link = (await ok(printTeam.storage.from('print-files').createSignedUrl(filePath, 60))).signedUrl;
+  const res = await fetch(link);
+  assert(res.ok && (await res.text()).startsWith('%PDF'), `download failed (${res.status})`);
+  await ok(admin.storage.from('print-files').createSignedUrl(filePath, 60));
+});
+await test('the order keeps the path of the file', async () => {
+  const { open_mode: mode } = await ok(admin.from('stores').select('open_mode').eq('id', 'printing').single());
+  await ok(admin.from('stores').update({ open_mode: 'always_open' }).eq('id', 'printing'));
+  try {
+    const job = { key: 'print-f', productId: 'print-job', name: 'notes.pdf', details: '1 page', unitPrice: 2.5, qty: 1, filePath };
+    const o = await ok(order(a, 'printing', [job], 'cash'));
+    assert(o.items[0].filePath === filePath, 'file path lost');
+    await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+  } finally {
+    await ok(admin.from('stores').update({ open_mode: mode }).eq('id', 'printing'));
+  }
+});
+await test('another student cannot delete the file; the owner can', async () => {
+  const gone = await ok(b.storage.from('print-files').remove([filePath]));
+  assert(gone.length === 0, 'B deleted A’s file');
+  const removed = await ok(a.storage.from('print-files').remove([filePath]));
+  assert(removed.length === 1, 'owner could not delete');
+});
+
 section('12. Wallet');
 await test('refuses an amount that is not $5, $10, $20 or $50', () => refused(a.rpc('top_up', { p_amount: 1000 }), 'Choose'));
 await test('top-up adds the money and a transaction', async () => {
@@ -571,12 +634,16 @@ await test('top-up adds the money and a transaction', async () => {
 section('13. Saved locations');
 let locationId;
 await test('student saves a location', async () => {
-  locationId = (await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'My Lab', building_id: 'B', room: '204' }).select().single())).id;
+  locationId = (await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'My Lab', building_id: 'B', room: 'B2.4' }).select().single())).id;
+});
+await test('a saved location needs a room of its building', async () => {
+  await refused(a.from('saved_locations').insert({ user_id: userA.id, label: 'Bad', building_id: 'B', room: 'C1.1' }), 'Choose a room');
+  await refused(a.from('saved_locations').insert({ user_id: userA.id, label: 'Bad', building_id: 'B', room: '204' }), 'Choose a room');
 });
 await test("student B cannot see student A's locations", async () => {
   assert((await ok(b.from('saved_locations').select('*'))).length === 0, 'B sees A’s locations');
 });
-await test('student cannot save a location for someone else', () => refused(b.from('saved_locations').insert({ user_id: userA.id, label: 'X', building_id: 'A', room: '1' })));
+await test('student cannot save a location for someone else', () => refused(b.from('saved_locations').insert({ user_id: userA.id, label: 'X', building_id: 'A', room: 'A1.1' })));
 await test('student deletes their location', async () => {
   await ok(a.from('saved_locations').delete().eq('id', locationId));
   assert((await ok(a.from('saved_locations').select('*'))).length === 0, 'not deleted');
