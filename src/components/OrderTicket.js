@@ -5,6 +5,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { useDialog } from '../context/DialogContext';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { AppButton, Badge, statusTone } from './UI';
+import OpenFileButton from './OpenFileButton';
 import { formatDate } from '../utils/time';
 import { money } from '../utils/helpers';
 import { statusShort } from '../utils/orderStatus';
@@ -49,11 +50,15 @@ export default function OrderTicket({ order, actions = [], note }) {
 
         <View style={styles.items}>
           {order.items.map((i) => (
-            <Text key={i.key} style={styles.item}>
-              <Text style={styles.qty}>{i.qty}× </Text>
-              {i.name}
-              {i.details ? <Text style={styles.muted}> · {i.details}</Text> : null}
-            </Text>
+            <View key={i.key}>
+              <Text style={styles.item}>
+                <Text style={styles.qty}>{i.qty}× </Text>
+                {i.name}
+                {i.details ? <Text style={styles.muted}> · {i.details}</Text> : null}
+              </Text>
+              {/* printing job: the student's file */}
+              <OpenFileButton path={i.filePath} label="Open file to print" />
+            </View>
           ))}
         </View>
 

@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Linking, StyleSheet, Text, TextInput, Touc
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Photo, Row } from '../components/UI';
+import OpenFileButton from '../components/OpenFileButton';
 import { formatDate, formatTime } from '../utils/time';
 import { money } from '../utils/helpers';
 import { ORDER_STEPS, statusLabel, stepHint } from '../utils/orderStatus';
@@ -200,6 +201,7 @@ export default function OrderTrackingScreen({ route }) {
               {item.qty} × {item.name}
             </Text>
             {item.details ? <Text style={styles.muted}>{item.details}</Text> : null}
+            <OpenFileButton path={item.filePath} label="View my file" />
           </View>
           <Text style={styles.itemPrice}>{money(item.unitPrice * item.qty)}</Text>
         </View>

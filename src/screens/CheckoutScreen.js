@@ -4,7 +4,8 @@ import KeyboardScroll from '../components/KeyboardScroll';
 import { Ionicons } from '@expo/vector-icons';
 import { cartStockProblems, useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
-import { AppButton, Card, Chip, FormInput, Row } from '../components/UI';
+import { AppButton, Card, Chip, Row } from '../components/UI';
+import RoomPicker, { isValidRoom } from '../components/RoomPicker';
 import { getSlotState, isStoreOpen, slotLabel } from '../utils/time';
 import { deliveryFeeFor, MIN_ORDER, money } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
@@ -33,6 +34,12 @@ export default function CheckoutScreen({ navigation }) {
   const slot = catalog.deliverySlots.find((s) => s.id === slotId);
   const buildingName = (id) => catalog.buildings.find((b) => b.id === id)?.name;
 
+  // A new building: keep the room only if it belongs to that building
+  const chooseBuilding = (id) => {
+    setBuildingId(id);
+    if (!isValidRoom(id, room, catalog.rooms)) setRoom('');
+  };
+
   const applySaved = (loc) => {
     setBuildingId(loc.buildingId);
     setRoom(loc.room);
@@ -41,8 +48,8 @@ export default function CheckoutScreen({ navigation }) {
   const validate = () => {
     const e = {};
     if (!building) e.building = 'Choose a building.';
-    if (!room.trim()) e.room = 'Room number is required.';
-    else if (!/^[A-Za-z0-9-]{1,6}$/.test(room.trim())) e.room = 'Use a valid room number (e.g. 204 or B12).';
+    if (!room) e.room = 'Choose a room.';
+    else if (building && !isValidRoom(building.id, room, catalog.rooms)) e.room = `Choose a room of ${building.name}.`;
     if (!slot) e.slot = 'Choose a delivery time.';
     else if (getSlotState(slot, store).disabled) e.slot = 'This slot is no longer available. Choose another one.';
     if (payment === 'wallet' && wallet.balance < total)
@@ -60,7 +67,7 @@ export default function CheckoutScreen({ navigation }) {
     if (!validate()) return;
     showDialog(
       'Confirm order',
-      `${store.name}\nDeliver to ${building.name}, Room ${room.trim()}\nTime: ${slotLabel(slot)}\nPayment: ${
+      `${store.name}\nDeliver to ${building.name}, Room ${room}\nTime: ${slotLabel(slot)}\nPayment: ${
         payment === 'wallet' ? 'Campus Wallet' : 'Cash on delivery'
       }\nTotal: ${money(total)}`,
       [
@@ -73,7 +80,7 @@ export default function CheckoutScreen({ navigation }) {
             const result = await placeOrder({
               store,
               building: building.name,
-              room: room.trim(),
+              room,
               slot: slotLabel(slot),
               payment,
             });
@@ -122,7 +129,7 @@ export default function CheckoutScreen({ navigation }) {
                 key={b.id}
                 style={[styles.tile, selected && styles.tileSelected]}
                 activeOpacity={0.75}
-                onPress={() => setBuildingId(b.id)}
+                onPress={() => chooseBuilding(b.id)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${b.name}, ${b.description}`}
@@ -139,16 +146,9 @@ export default function CheckoutScreen({ navigation }) {
           })}
         </View>
         {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
-        <FormInput
-          label="Room number"
-          icon="enter-outline"
-          placeholder="e.g. 204"
-          value={room}
-          onChangeText={setRoom}
-          error={errors.room}
-          autoCapitalize="characters"
-          style={{ marginTop: spacing.md, marginBottom: 0 }}
-        />
+        <View style={{ marginTop: spacing.md }}>
+          <RoomPicker buildingId={buildingId} value={room} onChange={setRoom} error={errors.room} />
+        </View>
       </Card>
 
       {/* 2. When */}

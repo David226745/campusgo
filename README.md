@@ -77,7 +77,7 @@ src/screens/                All screens
 | Home | Open/Closed badge from opening hours, search, category filter, next slot + wallet banner |
 | Store menu / Product | Grouped by category, options + quantity, out-of-stock can't be added, cart = one store only |
 | Printing | B&W $0.05/page, color $0.25/page, staple +$0.10, spiral +$1.50 (per copy); max 200 printed pages per order |
-| Cart / Checkout | Min order $2, delivery $0.50 (free from $10), building + room required, past / too-close slots disabled, wallet refused if balance too low |
+| Cart / Checkout | Min order $2, delivery $0.50 (free from $10), building + room required (room chosen from the list, e.g. D1.1), past / too-close slots disabled, wallet refused if balance too low |
 | Tracking | Order placed → Order confirmed → Ready – waiting for courier → Courier assigned → On the way → Delivered, each step with its time, updated live as the store and the courier act; the courier's name and phone appear once assigned; cancel only until the store confirms (wallet refunded), 1–5 star rating |
 | Store team (Orders tab) | New orders ring a sound. **Approve** → the button becomes **Mark as ready** → couriers are notified. **Reject** refunds the student and puts the stock back. The Cafeteria team also receives the Coffee Corner's orders |
 | Courier (Deliveries tab) | Ready orders ring a sound. **Accept order** (first courier wins) → go to the store → **Picked up** → **Delivered** at the building and room |
@@ -106,7 +106,7 @@ The connection settings are in `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBL
 | `orders` | Orders with their items, totals, delivery place and time, status and the time of each status, store team, customer contact, and the courier who accepted it |
 | `staff_assignments` | Which accounts are a store team (`kind = 'store'`, `team`) or a courier (`kind = 'courier'`). `stores.team` groups stores under one team (Coffee Corner → `cafeteria`) |
 | `wallet_transactions` | Top-ups, payments and refunds |
-| `saved_locations` | Each user's saved classrooms |
+| `saved_locations` | Each user's saved classrooms (building + room, e.g. D / D1.1) |
 
 ### Security rules (Row Level Security)
 
@@ -133,9 +133,13 @@ Called from the app with `supabase.rpc(...)`. Each one runs as a single transact
 | `admin_revenue_day`, `admin_revenue_month` | Admin only: revenue of a campus day / month, per service (Cafeteria, Printing, Other), computed in SQL. Only **Delivered** orders count; revenue = what the student paid (items + delivery fee) |
 | `is_store_open`, `campus_day` | The opening rule and the campus date (Asia/Beirut), used by the order check and the revenue report |
 
-The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, and the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
+The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql`, the storage of files to print in `supabase/migrations/20261119_print_files.sql`, and the room list in `supabase/migrations/20261120_rooms.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
 
 **Revenue, not profit:** products have no cost price, so the report shows revenue only. To add profit later: a `cost_price` column on `products`, and `place_order` saving each item's cost in the order (so past profit does not change when a cost changes).
+
+**Rooms:** every building has the same rooms (1.1, 1.4–1.7, 2.1, 2.4–2.7, 3.1, 3.4–3.7), stored in the `settings` table under the key `rooms`. A room is written with its building letter (D1.1). The app shows them as a picker (`src/components/RoomPicker.js`), and the server (`is_valid_room`) refuses an order or a saved location whose room does not belong to its building.
+
+**Files to print (Supabase Storage):** when a printing job is added to the cart, the chosen file is uploaded to the private bucket `print-files`, in a folder named after the student's account id. The cart line and the order keep its path (`filePath`). A student can only upload into their own folder and open or delete their own files; the Printing Office team and admins can open every file (with a private link that works for 10 minutes, from the **Open file to print** button on the order ticket). Wrong file types and files over 25 MB are refused by the server. A printing job removed from the cart deletes its file (`src/lib/printFiles.js`).
 
 Store teams see only their stores' orders; couriers see only ready orders that nobody took yet, plus their own deliveries. Notification sounds (`assets/sounds/new-order.wav`, played with `expo-audio`) ring while the app is open.
 
