@@ -1,3 +1,4 @@
+import CampusMapEditor from '../../components/CampusMapEditor';
 import AppearanceToggle from '../../components/AppearanceToggle';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -65,6 +66,9 @@ export default function AdminSettingsScreen() {
         ))}
       </View>
 
+
+      <SectionTitle>Delivery campus map</SectionTitle>
+      <CampusMapEditor />
 
       <SectionTitle>Notifications</SectionTitle>
       <Text style={styles.hint}>A sound plays on the Orders tab whenever any store receives a new order.</Text>
