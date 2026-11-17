@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { check, errorMessage, supabase } from '../lib/supabase';
-import { mapMarkers } from '../utils/campusMap';
 import { makeId } from '../utils/helpers';
 import { useAuth } from './AuthContext';
 
@@ -117,7 +116,6 @@ const empty = () => ({
   couriers: [],
   faculties: [],
   heroImage: '',
-  campusMap: {}, // verified building positions on assets/ua/campus-map.png
   rooms: [], // room numbers per floor, the same in every building: [["1.1", "1.4", ...], ["2.1", ...], ...]
   printPrices: { bw: 0, color: 0, binding: { none: 0, staple: 0, spiral: 0 }, maxPages: 0 },
 });
@@ -150,7 +148,6 @@ export function CatalogProvider({ children }) {
         couriers: couriers.map((c) => c.name),
         faculties: setting('faculties', []),
         heroImage: setting('heroImage', ''),
-        campusMap: setting('campusMap', {}),
         rooms: setting('rooms', []),
         printPrices: setting('printPrices', empty().printPrices),
       });
@@ -173,7 +170,6 @@ export function CatalogProvider({ children }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stores' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'couriers' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, refresh)
       .subscribe();
     return () => {
       clearInterval(timer); // cleanup
@@ -253,16 +249,6 @@ export function CatalogProvider({ children }) {
     return error;
   };
 
-  // The existing settings table limits writes to administrators.
-  const saveCampusMap = async (positions) => {
-    const verified = Object.fromEntries(mapMarkers(catalog.buildings, positions).map((b) => [b.id, { x: b.x, y: b.y }]));
-    try {
-      check(await supabase.from('settings').upsert({ key: 'campusMap', value: verified }));
-      setCatalog((current) => ({ ...current, campusMap: verified }));
-      return null;
-    } catch (error) { return errorMessage(error); }
-  };
-
   const value = useMemo(
     () => ({
       ...catalog,
@@ -278,7 +264,6 @@ export function CatalogProvider({ children }) {
       deleteProduct,
       setStock,
       resetCatalog,
-      saveCampusMap,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [catalog, ready, loadError, refresh]
