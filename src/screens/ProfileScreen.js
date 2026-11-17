@@ -5,8 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
-import { AppButton, Card, FormInput, SectionTitle } from '../components/UI';
-import CampusMapPicker from '../components/CampusMapPicker';
+import { AppButton, Card, Chip, FormInput, SectionTitle } from '../components/UI';
 import RoomPicker, { isValidRoom } from '../components/RoomPicker';
 import { money } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
@@ -106,11 +105,21 @@ export default function ProfileScreen({ navigation }) {
       {adding ? (
         <Card style={{ marginBottom: spacing.md }}>
           <FormInput label="Name" icon="bookmark-outline" placeholder="e.g. My Lab" value={label} onChangeText={setLabel} error={errors.label} />
-          <CampusMapPicker value={buildingId} error={errors.building} onChange={(id) => {
-            setBuildingId(id);
-            if (!isValidRoom(id, room, catalog.rooms)) setRoom('');
-            setErrors((current) => ({ ...current, building: undefined, room: undefined }));
-          }} />
+          <Text style={styles.small}>Building</Text>
+          <View style={styles.chips}>
+            {catalog.buildings.map((b) => (
+              <Chip
+                key={b.id}
+                label={b.name}
+                selected={buildingId === b.id}
+                onPress={() => {
+                  setBuildingId(b.id);
+                  if (!isValidRoom(b.id, room, catalog.rooms)) setRoom('');
+                }}
+              />
+            ))}
+          </View>
+          {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
           <RoomPicker buildingId={buildingId} value={room} onChange={setRoom} error={errors.room} />
           <View style={{ height: spacing.md }} />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
