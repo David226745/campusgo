@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
-import { useApp } from '../context/AppContext';
+import { useDialog } from '../context/DialogContext';
 import useProductPurchase from '../hooks/useProductPurchase';
-import { AppButton, Badge, Chip, Photo, QuantityStepper } from './UI';
+import { AppButton, Chip, Photo, QuantityStepper } from './UI';
 import { money } from '../utils/helpers';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
@@ -15,6 +15,8 @@ const WIDE = 700; // wider than this: centered window; narrower: bottom sheet
  * Quick view of a product, opened from a product list.
  * Shows the photo, price, description, options and quantity, and adds to the cart
  * with the same rules as the product page (useProductPurchase).
+ * After adding, the quick view closes and an "Added to cart" popup offers to keep
+ * browsing or to open the cart.
  * Closes with the X button, the Escape key / Android back button, or a tap outside.
  * On the web the Modal keeps keyboard focus inside the window while it is open.
  *
@@ -54,112 +56,129 @@ export default function QuickViewModal({ productId, onClose, onViewDetails, onVi
 function QuickViewContent({ product, store, wide, onClose, onViewDetails, onViewCart }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
+  const showDialog = useDialog();
   const { height } = useWindowDimensions();
-  const { cartCount } = useApp();
   const buy = useProductPurchase(product, store);
-  const [added, setAdded] = useState(false);
-  const timer = useRef(null);
+  const { stock, remaining, open } = buy;
+  const qty = Math.max(buy.chosen, 1);
 
-  useEffect(() => () => clearTimeout(timer.current), []); // cleanup
-
+  // Added: close the quick view, then the "Added to cart" popup
   const onAdd = () =>
-    buy.add(() => {
-      setAdded(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setAdded(false), 1800);
+    buy.add((count) => {
+      onClose();
+      showDialog(
+        'Added to cart',
+        `${count} × ${product.name}${buy.details ? ` (${buy.details})` : ''} · ${money(buy.unitPrice * count)}`,
+        [{ text: 'Keep browsing' }, { text: 'View cart', onPress: onViewCart }],
+        'cart-outline'
+      );
     });
 
-  const { stock, remaining, open } = buy;
+  const stockTone = stock === 0 ? colors.danger : stock <= 5 ? colors.warning : colors.success;
+  const stockText = stock === 0 ? 'Out of stock' : stock <= 5 ? `Only ${stock} left` : `${stock} available`;
 
   return (
     <View
-      style={[styles.window, wide ? styles.windowWide : styles.sheet, { maxHeight: height * (wide ? 0.85 : 0.9) }]}
+      style={[styles.window, wide ? styles.windowWide : styles.sheet, { maxHeight: height * (wide ? 0.88 : 0.92) }]}
       accessibilityViewIsModal
       role="dialog"
       aria-modal
       aria-label={`${product.name} quick view`}
     >
-      {!wide ? <View style={styles.handle} /> : null}
-
-      <ScrollView contentContainerStyle={{ padding: spacing.lg }} bounces={false}>
+      <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+        {/* Photo across the whole width, with the close button and the price on it */}
         <View>
-          <Photo uri={product.image} emoji={product.emoji} emojiSize={72} style={styles.photo} />
+          <Photo uri={product.image} emoji={product.emoji} emojiSize={80} tint={store.color} style={styles.photo} />
+          {!wide ? <View style={styles.handle} /> : null}
           <TouchableOpacity onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}>
             <Ionicons name="close" size={20} color={colors.text} />
           </TouchableOpacity>
+          <View style={styles.pricePill}>
+            <Text style={styles.priceText}>{money(product.price)}</Text>
+          </View>
         </View>
 
-        <View style={styles.titleRow}>
+        <View style={styles.body}>
+          {/* Store line */}
+          <View style={styles.storeRow}>
+            <View style={[styles.storeIcon, { backgroundColor: store.color }]}>
+              <Ionicons name={store.icon} size={12} color="#FFFFFF" />
+            </View>
+            <Text style={styles.storeText} numberOfLines={1}>
+              {store.name} · {product.category}
+            </Text>
+          </View>
+
           <Text style={styles.name} accessibilityRole="header">
             {product.name}
           </Text>
-          <Text style={styles.price}>{money(product.price)}</Text>
-        </View>
-        <Text style={styles.store}>
-          {store.name} · {product.category}
-        </Text>
-        {product.description ? <Text style={styles.desc}>{product.description}</Text> : null}
+          {product.description ? <Text style={styles.desc}>{product.description}</Text> : null}
 
-        <View style={styles.badges}>
-          <Badge
-            label={stock === 0 ? 'Out of stock' : stock <= 5 ? `Only ${stock} left` : `${stock} available`}
-            tone={stock === 0 ? 'danger' : stock <= 5 ? 'warning' : 'success'}
-          />
-          {!open ? <Badge label={`${store.name} is closed`} tone="danger" /> : null}
-          {buy.inCart > 0 ? <Text style={styles.muted}>{buy.inCart} in your cart</Text> : null}
-        </View>
-
-        {product.options.map((opt) => (
-          <View key={opt.name} style={{ marginTop: spacing.md }}>
-            <Text style={styles.optTitle}>
-              {opt.name} <Text style={styles.muted}>{opt.multiple ? 'optional' : 'choose one'}</Text>
-            </Text>
-            <View style={styles.chips}>
-              {opt.choices.map((c) => (
-                <Chip
-                  key={c.label}
-                  label={c.label}
-                  sublabel={c.price ? `+${money(c.price)}` : undefined}
-                  selected={(buy.selected[opt.name] || []).includes(c.label)}
-                  onPress={() => buy.toggle(opt, c.label)}
-                />
-              ))}
+          {/* Small info pills */}
+          <View style={styles.pills}>
+            <View style={styles.pill}>
+              <View style={[styles.dot, { backgroundColor: stockTone }]} />
+              <Text style={[styles.pillText, { color: stockTone }]}>{stockText}</Text>
             </View>
+            <View style={styles.pill}>
+              <Ionicons name="timer-outline" size={13} color={colors.muted} />
+              <Text style={styles.pillText}>~{store.prepTime} min</Text>
+            </View>
+            {buy.inCart > 0 ? (
+              <View style={styles.pill}>
+                <Ionicons name="bag-check-outline" size={13} color={colors.primary} />
+                <Text style={[styles.pillText, { color: colors.primary }]}>{buy.inCart} in your cart</Text>
+              </View>
+            ) : null}
+            {!open ? (
+              <View style={[styles.pill, { backgroundColor: colors.dangerLight }]}>
+                <Ionicons name="moon" size={12} color={colors.danger} />
+                <Text style={[styles.pillText, { color: colors.danger }]}>Closed now</Text>
+              </View>
+            ) : null}
           </View>
-        ))}
 
-        <View style={styles.qtyRow}>
-          <View>
-            <Text style={[styles.optTitle, { marginBottom: 0 }]}>Quantity</Text>
-            <Text style={styles.muted}>{remaining > 0 ? `Up to ${remaining}` : 'No more available'}</Text>
-          </View>
-          <QuantityStepper value={Math.max(buy.chosen, 1)} onChange={buy.setQty} max={Math.max(remaining, 1)} />
-        </View>
+          {/* Options, each in its own block */}
+          {product.options.map((opt) => (
+            <View key={opt.name} style={styles.option}>
+              <View style={styles.optionHead}>
+                <Text style={styles.optTitle}>{opt.name}</Text>
+                <Text style={[styles.optTag, !opt.multiple && styles.optTagRequired]}>{opt.multiple ? 'Optional' : 'Choose 1'}</Text>
+              </View>
+              <View style={styles.chips}>
+                {opt.choices.map((c) => (
+                  <Chip
+                    key={c.label}
+                    label={c.label}
+                    sublabel={c.price ? `+${money(c.price)}` : undefined}
+                    selected={(buy.selected[opt.name] || []).includes(c.label)}
+                    onPress={() => buy.toggle(opt, c.label)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
 
-        <View style={styles.links}>
-          <TouchableOpacity onPress={() => onViewDetails(product.id)} accessibilityRole="link" hitSlop={6}>
-            <Text style={styles.link}>View full details</Text>
+          <TouchableOpacity onPress={() => onViewDetails(product.id)} style={styles.detailsRow} accessibilityRole="link" activeOpacity={0.7}>
+            <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
+            <Text style={styles.detailsText}>View full details</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.primary} />
           </TouchableOpacity>
-          {cartCount > 0 ? (
-            <TouchableOpacity onPress={onViewCart} accessibilityRole="link" accessibilityLabel={`View cart, ${cartCount} items`} hitSlop={6}>
-              <Text style={styles.link}>View cart ({cartCount})</Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
       </ScrollView>
 
-      {/* footer: total and add button */}
+      {/* Sticky footer: quantity + add button with the total */}
       <View style={styles.footer}>
         <View>
-          <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.total}>{money(buy.unitPrice * Math.max(buy.chosen, 1))}</Text>
+          <QuantityStepper value={qty} onChange={buy.setQty} max={Math.max(remaining, 1)} />
+          <Text style={styles.limit}>{remaining > 0 ? `Max ${remaining}` : 'None left'}</Text>
         </View>
         <AppButton
-          title={added ? 'Added ✓' : buy.buttonLabel}
-          icon={!added && buy.canAdd ? 'bag-add-outline' : undefined}
-          disabled={!buy.canAdd && !added}
-          onPress={added ? undefined : onAdd}
-          style={[{ flex: 1, marginLeft: spacing.lg }, added && { backgroundColor: colors.success, borderColor: colors.success }]}
+          title={buy.canAdd ? `Add · ${money(buy.unitPrice * qty)}` : buy.buttonLabel}
+          icon={buy.canAdd ? 'bag-add-outline' : undefined}
+          disabled={!buy.canAdd}
+          onPress={onAdd}
+          style={{ flex: 1, marginLeft: spacing.lg }}
         />
       </View>
     </View>
@@ -173,41 +192,81 @@ const makeStyles = (colors) =>
     center: { justifyContent: 'center', alignItems: 'center', padding: spacing.xl },
     window: { backgroundColor: colors.card, overflow: 'hidden', ...shadow(colors) },
     sheet: { width: '100%', borderTopLeftRadius: radius.lg + 8, borderTopRightRadius: radius.lg + 8 },
-    windowWide: { width: '100%', maxWidth: 480, borderRadius: radius.lg + 8 },
-    handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginTop: 10 },
-    photo: { height: 200, borderRadius: radius.lg },
+    windowWide: { width: '100%', maxWidth: 520, borderRadius: radius.lg + 8 },
+    photo: { height: 230 },
+    handle: { position: 'absolute', top: 8, alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.85)' },
     close: {
       position: 'absolute',
-      top: 10,
-      right: 10,
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      top: 14,
+      right: 14,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
       backgroundColor: colors.card,
       alignItems: 'center',
       justifyContent: 'center',
       ...shadow(colors),
     },
-    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: spacing.lg },
-    name: { flex: 1, fontSize: 21, fontWeight: '900', color: colors.text, marginRight: spacing.md },
-    price: { fontSize: 20, fontWeight: '900', color: colors.text },
-    store: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 },
-    desc: { fontSize: 14, color: colors.muted, marginTop: spacing.sm, lineHeight: 20 },
-    badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: spacing.md },
-    muted: { fontSize: 13, color: colors.muted, fontWeight: '500' },
-    optTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: spacing.sm },
+    pricePill: {
+      position: 'absolute',
+      left: spacing.lg,
+      bottom: -18,
+      backgroundColor: colors.primary,
+      borderRadius: radius.pill,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      ...shadow(colors),
+    },
+    priceText: { color: colors.onPrimary, fontSize: 18, fontWeight: '900' },
+    body: { padding: spacing.lg, paddingTop: spacing.xl + 8 },
+    storeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    storeIcon: { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+    storeText: { flex: 1, fontSize: 12, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+    name: { fontSize: 24, fontWeight: '900', color: colors.text, marginTop: 6, letterSpacing: -0.5 },
+    desc: { fontSize: 15, color: colors.muted, marginTop: 6, lineHeight: 22 },
+    pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.md },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: radius.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    dot: { width: 7, height: 7, borderRadius: 4 },
+    pillText: { fontSize: 12, fontWeight: '800', color: colors.muted },
+    option: { marginTop: spacing.lg, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
+    optionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
+    optTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+    optTag: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.muted,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: radius.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      overflow: 'hidden',
+    },
+    optTagRequired: { color: colors.primary, backgroundColor: colors.primaryLight },
     chips: { flexDirection: 'row', flexWrap: 'wrap' },
-    qtyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.lg },
-    links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg },
-    link: { fontSize: 14, fontWeight: '800', color: colors.primary, textDecorationLine: 'underline' },
+    detailsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    detailsText: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.primary },
     footer: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: spacing.lg,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
       borderTopWidth: 1,
       borderTopColor: colors.border,
       backgroundColor: colors.card,
     },
-    totalLabel: { fontSize: 12, color: colors.muted, fontWeight: '700', textTransform: 'uppercase' },
-    total: { fontSize: 22, fontWeight: '900', color: colors.text },
+    limit: { fontSize: 11, color: colors.muted, fontWeight: '600', textAlign: 'center', marginTop: 4 },
   });

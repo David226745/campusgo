@@ -14,7 +14,6 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 export default function CheckoutScreen({ navigation }) {
   const showDialog = useDialog();
-  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
   const { cart, cartSubtotal, wallet, whish, locations, placeOrder } = useApp();
@@ -137,11 +136,7 @@ export default function CheckoutScreen({ navigation }) {
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${b.name}, ${b.description}`}
               >
-                {hasRooms(b) ? (
-                  <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text>
-                ) : (
-                  <Ionicons name="leaf" size={24} color={selected ? colors.onPrimary : colors.success} style={{ marginBottom: 2 }} />
-                )}
+                {hasRooms(b) ? <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text> : null}
                 <Text style={[styles.tileName, selected && styles.onSelected]} numberOfLines={1}>
                   {b.name}
                 </Text>

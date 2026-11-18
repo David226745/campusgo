@@ -1,8 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
-import { useStyles, useTheme } from '../context/ThemeContext';
+import { useStyles } from '../context/ThemeContext';
 import { Chip } from './UI';
 import { radius, spacing } from '../theme';
 
@@ -32,7 +31,6 @@ export function isValidRoom(building, room, floors) {
  * value: the selected room (e.g. "D1.1"); onChange(room)
  */
 export default function RoomPicker({ buildingId, value, onChange, error }) {
-  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { rooms, buildings } = useCatalog();
   const building = buildings.find((b) => b.id === buildingId);
@@ -40,7 +38,6 @@ export default function RoomPicker({ buildingId, value, onChange, error }) {
   if (building && !hasRooms(building)) {
     return (
       <View style={styles.outdoor}>
-        <Ionicons name="leaf" size={20} color={colors.success} />
         <Text style={styles.outdoorText}>
           No room needed: the courier meets you on the <Text style={{ fontWeight: '800' }}>{building.name}</Text>.
         </Text>
