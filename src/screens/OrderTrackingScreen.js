@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { AppButton, Card, Photo, Row } from '../components/UI';
 import OpenFileButton from '../components/OpenFileButton';
 import { formatDate, formatTime } from '../utils/time';
-import { money } from '../utils/helpers';
+import { money, PAYMENT_LABELS, placeLabel } from '../utils/helpers';
 import { ORDER_STEPS, statusLabel, stepHint } from '../utils/orderStatus';
 import { useDialog } from '../context/DialogContext';
 import { useKeyboardHeight } from '../components/KeyboardScroll';
@@ -35,7 +35,11 @@ export default function OrderTrackingScreen({ route }) {
   const onCancel = () =>
     showDialog(
       'Cancel order?',
-      order.payment === 'wallet' ? `${money(order.total)} will be refunded to your wallet.` : 'This cannot be undone.',
+      order.payment === 'wallet'
+        ? `${money(order.total)} will be refunded to your wallet.`
+        : order.payment === 'whish'
+          ? `${money(order.total)} will be refunded to your Whish account.`
+          : 'This cannot be undone.',
       [
         { text: 'Keep order', style: 'cancel' },
         {
@@ -91,15 +95,16 @@ export default function OrderTrackingScreen({ route }) {
           onPress={order.courierPhone && inProgress ? () => Linking.openURL(`tel:${order.courierPhone}`) : null}
         />
         <InfoTile icon="time" label="Estimated delivery" value={order.slot} />
-        <InfoTile icon="location" label="Deliver to" value={`${order.building}, Room ${order.room}`} />
-        <InfoTile icon="card" label="Payment" value={order.payment === 'wallet' ? 'Campus Wallet' : 'Cash'} />
+        <InfoTile icon="location" label="Deliver to" value={placeLabel(order.building, order.room)} />
+        <InfoTile icon="card" label="Payment" value={PAYMENT_LABELS[order.payment] || order.payment} />
       </View>
 
       {cancelled ? (
         <View style={styles.cancelledBox}>
           <Ionicons name="close-circle" size={22} color={colors.danger} />
           <Text style={styles.cancelledText}>
-            This order was cancelled{order.payment === 'wallet' ? ' and refunded to your wallet' : ''}.
+            This order was cancelled
+            {order.payment === 'wallet' ? ' and refunded to your wallet' : order.payment === 'whish' ? ' and refunded to your Whish account' : ''}.
           </Text>
         </View>
       ) : (
@@ -110,7 +115,7 @@ export default function OrderTrackingScreen({ route }) {
             const isCurrent = i === currentIdx && !delivered;
             const isLast = i === ORDER_STEPS.length - 1;
             const label = isLast
-              ? `Delivered to ${order.building}, Room ${order.room}`
+              ? `Delivered to ${placeLabel(order.building, order.room)}`
               : step === 'Assigned' && order.courier
                 ? `Courier assigned: ${order.courier}`
                 : statusLabel(step);

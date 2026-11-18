@@ -2,6 +2,7 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { needsAction, useOrderBoard } from '../../context/OrderBoardContext';
 import OrderBoard from '../../components/OrderBoard';
+import { placeLabel } from '../../utils/helpers';
 
 export default function CourierOrdersScreen() {
   const { user } = useAuth();
@@ -23,7 +24,7 @@ export default function CourierOrdersScreen() {
     }
     if (order.status === 'On the way') {
       return {
-        note: `Deliver to ${order.building}, Room ${order.room}${order.payment === 'cash' ? ' · collect the cash' : ''}`,
+        note: `Deliver to ${placeLabel(order.building, order.room)}${order.payment === 'cash' ? ' · collect the cash' : ''}`,
         actions: [{ title: 'Delivered', icon: 'checkmark-done', run: () => courierAction(order.id, 'deliver') }],
       };
     }

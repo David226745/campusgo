@@ -39,7 +39,7 @@ const AppContext = createContext(null);
 
 /**
  * Data of the signed-in user, all stored in Supabase:
- * cart, orders, wallet and saved locations.
+ * cart, orders, wallet, saved locations and the dummy Whish Money account.
  */
 export function AppProvider({ children }) {
   const { user } = useAuth();
@@ -48,6 +48,8 @@ export function AppProvider({ children }) {
   const [orders, setOrders] = useState([]);
   const [wallet, setWallet] = useState({ balance: 0, transactions: [] });
   const [locations, setLocations] = useState([]);
+  // Dummy Whish Money account: null when not linked, else { phone, holderName, balance, transactions }
+  const [whish, setWhish] = useState(null);
   const [loadedFor, setLoadedFor] = useState(null); // id of the user whose data is loaded
   const loaded = !!user && loadedFor === user.id;
   const cartFromServer = useRef(false); // true while the cart is being set from Supabase (no need to save it back)
@@ -72,6 +74,18 @@ export function AppProvider({ children }) {
     setCart(row ? { storeId: row.store_id, items: row.items || [] } : emptyCart());
   }, [user?.id]);
 
+  const loadWhish = useCallback(async () => {
+    const [account, transactions] = await Promise.all([
+      supabase.from('whish_accounts').select('*').eq('user_id', user.id).maybeSingle(),
+      supabase.from('whish_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+    ]).then((results) => results.map(check));
+    setWhish(
+      account
+        ? { phone: account.phone, holderName: account.holder_name, balance: Number(account.balance), transactions: transactions.map(toTransaction) }
+        : null
+    );
+  }, [user?.id]);
+
   const loadLocations = useCallback(async () => {
     const rows = check(await supabase.from('saved_locations').select('*').eq('user_id', user.id).order('created_at'));
     setLocations(rows.map(toLocation));
@@ -82,6 +96,7 @@ export function AppProvider({ children }) {
       setOrders([]);
       setWallet({ balance: 0, transactions: [] });
       setLocations([]);
+      setWhish(null);
       setCart(emptyCart());
       setLoadedFor(null);
       return;
@@ -89,7 +104,7 @@ export function AppProvider({ children }) {
     let active = true;
     (async () => {
       try {
-        await Promise.all([loadCart(), loadOrders(), loadWallet(), loadLocations()]);
+        await Promise.all([loadCart(), loadOrders(), loadWallet(), loadLocations(), loadWhish()]);
       } catch (e) {
         console.warn('Could not load your data:', errorMessage(e));
       } finally {
@@ -99,7 +114,7 @@ export function AppProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [user?.id, loadCart, loadOrders, loadWallet, loadLocations]);
+  }, [user?.id, loadCart, loadOrders, loadWallet, loadLocations, loadWhish]);
 
   // Save the cart in Supabase after each change (grouped: at most one save every 400 ms)
   useEffect(() => {
@@ -124,14 +139,17 @@ export function AppProvider({ children }) {
     if (!loaded) return;
     const channel = supabase
       .channel(`orders-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` }, () =>
-        loadOrders().catch(() => {})
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `user_id=eq.${user.id}` }, () => {
+        loadOrders().catch(() => {});
+        // a store rejecting an order refunds the wallet or Whish
+        loadWallet().catch(() => {});
+        loadWhish().catch(() => {});
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [loaded, user?.id, loadOrders]);
+  }, [loaded, user?.id, loadOrders, loadWallet, loadWhish]);
 
   const cartCount = cart.items.reduce((sum, i) => sum + i.qty, 0);
   const cartSubtotal = cart.items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
@@ -194,6 +212,7 @@ export function AppProvider({ children }) {
     setOrders((list) => [order, ...list]);
     setCart(emptyCart());
     loadWallet().catch(() => {});
+    if (payment === 'whish') loadWhish().catch(() => {});
     catalog.refresh(); // new stock quantities
     return { order };
   };
@@ -215,6 +234,7 @@ export function AppProvider({ children }) {
     }
     setOrders((list) => list.map((o) => (o.id === id ? toOrder(data) : o)));
     loadWallet().catch(() => {});
+    loadWhish().catch(() => {});
     catalog.refresh();
     return null;
   };
@@ -245,6 +265,20 @@ export function AppProvider({ children }) {
     await loadWallet();
     return null;
   };
+
+  // ---------- Dummy Whish Money account (simulated, no real payment) ----------
+  // Each function returns an error message, or null when it worked.
+  const runWhish = async (request, reloadWallet = false) => {
+    const { error } = await request;
+    if (error) return errorMessage(error);
+    await Promise.all([loadWhish(), reloadWallet ? loadWallet() : null]);
+    return null;
+  };
+  const linkWhish = (phone, holderName) => runWhish(supabase.rpc('link_whish', { p_phone: phone, p_holder: holderName }));
+  const unlinkWhish = () => runWhish(supabase.rpc('unlink_whish'));
+  const addWhishDemoFunds = () => runWhish(supabase.rpc('whish_add_demo_funds'));
+  // Moves money from Whish to the CampusGo wallet
+  const topUpFromWhish = (amount) => runWhish(supabase.rpc('whish_top_up_wallet', { p_amount: amount }), true);
 
   // ---------- Saved locations ----------
   const addLocation = async (loc) => {
@@ -282,12 +316,17 @@ export function AppProvider({ children }) {
       cancelOrder,
       reorder,
       topUp,
+      whish,
+      linkWhish,
+      unlinkWhish,
+      addWhishDemoFunds,
+      topUpFromWhish,
       addLocation,
       removeLocation,
       reloadOrders: loadOrders,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cart, orders, wallet, locations, loaded, catalog]
+    [cart, orders, wallet, locations, whish, loaded, catalog]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

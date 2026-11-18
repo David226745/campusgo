@@ -106,7 +106,8 @@ The connection settings are in `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBL
 | `orders` | Orders with their items, totals, delivery place and time, status and the time of each status, store team, customer contact, and the courier who accepted it |
 | `staff_assignments` | Which accounts are a store team (`kind = 'store'`, `team`) or a courier (`kind = 'courier'`). `stores.team` groups stores under one team (Coffee Corner → `cafeteria`) |
 | `wallet_transactions` | Top-ups, payments and refunds |
-| `saved_locations` | Each user's saved classrooms (building + room, e.g. D / D1.1) |
+| `saved_locations` | Each user's saved classrooms (building + room, e.g. D / D1.1, or G / Green Field) |
+| `whish_accounts`, `whish_transactions` | Dummy Whish Money account of a student (phone, name, demo balance) and its history. Read-only for the student: the balance only changes through the server functions. |
 
 ### Security rules (Row Level Security)
 
@@ -128,12 +129,13 @@ Called from the app with `supabase.rpc(...)`. Each one runs as a single transact
 | `courier_update_order` | Courier: `accept` a Ready order (locked, so only one courier gets it), `pickup` (→ On the way), `deliver` (→ Delivered) |
 | `rate_order` | 1–5 stars and a comment, once, after delivery |
 | `top_up` | Simulated wallet top-up of $5, $10, $20 or $50 |
+| `link_whish`, `unlink_whish`, `whish_add_demo_funds`, `whish_top_up_wallet` | Dummy Whish Money: link an account (starts with $100), remove it, add $50 of demo money, move money from Whish to the wallet. `place_order` accepts `whish` as a payment method; cancelled and rejected Whish orders are refunded to Whish. |
 | `admin_create_user`, `admin_update_user`, `admin_delete_user` | Admin account management (an admin can't delete themselves or remove their own admin role) |
 | `reset_catalog` | Admin: restores the original catalog from `supabase/seed.sql` |
 | `admin_revenue_day`, `admin_revenue_month` | Admin only: revenue of a campus day / month, per service (Cafeteria, Printing, Other), computed in SQL. Only **Delivered** orders count; revenue = what the student paid (items + delivery fee) |
 | `is_store_open`, `campus_day` | The opening rule and the campus date (Asia/Beirut), used by the order check and the revenue report |
 
-The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql`, the storage of files to print in `supabase/migrations/20261119_print_files.sql`, and the room list in `supabase/migrations/20261120_rooms.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
+The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql`, the storage of files to print in `supabase/migrations/20261119_print_files.sql`, the room list in `supabase/migrations/20261120_rooms.sql`, and the dummy Whish Money accounts and the Green Field in `supabase/migrations/20261121_whish_and_green_field.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
 
 **Revenue, not profit:** products have no cost price, so the report shows revenue only. To add profit later: a `cost_price` column on `products`, and `place_order` saving each item's cost in the order (so past profit does not change when a cost changes).
 
