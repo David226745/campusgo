@@ -165,12 +165,12 @@ await test('a signed-out visitor can read stores, products and settings', async 
   for (const k of ['printPrices', 'faculties', 'heroImage']) assert(keys.includes(k), `missing setting ${k}`);
 });
 await test('buildings and delivery slots are available', async () => {
-  // the 6 campus buildings on the map (A, B, C, D, G, H) + the Green Field; E and F were removed
+  // the 7 campus buildings on the map (A, B, C, D, G, H, K) + the Green Field; E and F were removed
   const places = await ok(guest.from('buildings').select('id, description').order('id'));
-  assert(places.map((p) => p.id).join() === 'A,B,C,D,G,GF,H', `buildings: ${places.map((p) => p.id)}`);
+  assert(places.map((p) => p.id).join() === 'A,B,C,D,G,GF,H,K', `buildings: ${places.map((p) => p.id)}`);
   const desc = Object.fromEntries(places.map((p) => [p.id, p.description]));
   assert(desc.A === 'Admission building' && desc.B === 'Nursing building' && desc.C === 'Engineering building' && desc.D === 'Engineering building', JSON.stringify(desc));
-  assert(desc.G === 'Business building' && desc.H === 'Sports Science building', JSON.stringify(desc));
+  assert(desc.G === 'Business building' && desc.H === 'Sports Science building' && desc.K === 'Main building', JSON.stringify(desc));
   assert((await ok(guest.from('delivery_slots').select('*'))).length === 6, 'slots');
 });
 await test('a signed-out visitor cannot see accounts, orders, wallets or carts', async () => {
@@ -713,7 +713,7 @@ await test('an order to the Green Field is accepted', async () => {
 });
 await test('the Green Field has no numbered rooms', () => refused(toField('GF1.1'), 'Choose a room'));
 await test('the new buildings G and H have rooms; removed buildings are refused', async () => {
-  for (const [building, room] of [['Building G', 'G2.4'], ['Building H', 'H3.7']]) {
+  for (const [building, room] of [['Building G', 'G2.4'], ['Building H', 'H3.7'], ['Building K', 'K1.1']]) {
     const o = await ok(a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: building, p_room: room, p_slot: '15:45–16:00', p_payment: 'cash' }));
     await ok(a.rpc('cancel_order', { p_order_id: o.id }));
   }

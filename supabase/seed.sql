@@ -55,7 +55,8 @@ begin
     ('C', 'Building C', 'Engineering building'),
     ('D', 'Building D', 'Engineering building'),
     ('G', 'Building G', 'Business building'),
-    ('H', 'Building H', 'Sports Science building')
+    ('H', 'Building H', 'Sports Science building'),
+    ('K', 'Building K', 'Main building')
   on conflict (id) do update set name = excluded.name, description = excluded.description;
 
   insert into public.delivery_slots (id, start_time, end_time) values

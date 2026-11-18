@@ -13,13 +13,14 @@ const MAP_RATIO = 1584 / 1358;
  * Tap areas on the map, in % of the image (left, top, width, height), and the point
  * where the check mark is drawn when the building is selected.
  * Listed from back to front: a later area wins where two areas overlap.
- * Only the buildings that exist in the catalog can be tapped (building K is not a delivery place).
+ * Only the buildings that exist in the catalog can be tapped.
  */
 const AREAS = [
   { id: 'GF', left: 40.5, top: 37, width: 58, height: 38, pin: [71.5, 54.5] }, // the sports field
   { id: 'H', left: 31, top: 81.5, width: 69, height: 18.5, pin: [46.7, 95] },
   { id: 'A', left: 12.5, top: 36, width: 26, height: 29, pin: [28.1, 47.9] },
-  { id: 'G', left: 12.3, top: 9.5, width: 21, height: 15.5, pin: [23, 12.9] },
+  { id: 'G', left: 12.3, top: 5, width: 21, height: 20, pin: [23, 12.9] },
+  { id: 'K', left: 35.5, top: 8.5, width: 30, height: 21, pin: [49, 17.7] }, // main building with the dome
   { id: 'D', left: 67, top: 22, width: 22.5, height: 10, pin: [80.8, 25.8] },
   { id: 'C', left: 70.5, top: 10, width: 12, height: 12, pin: [76.1, 17.8] },
   { id: 'B', left: 28.5, top: 28, width: 26, height: 13.5, pin: [40.4, 31.8] },

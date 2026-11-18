@@ -105,6 +105,7 @@ Limits: pages and copies must be greater than 0, and an order can have at most *
    | D | Engineering building |
    | G | Business building |
    | H | Sports Science building |
+   | K | Main building |
 
    Every building has the same rooms, floor by floor:
    - Floor 1: 1.1, 1.4, 1.5, 1.6, 1.7
