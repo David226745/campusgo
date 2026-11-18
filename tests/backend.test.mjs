@@ -160,7 +160,7 @@ await test('a signed-out visitor can read stores, products and settings', async 
   products = await ok(guest.from('products').select('*'));
   const settings = await ok(guest.from('settings').select('*'));
   assert(stores.length >= 4, `stores: ${stores.length}`);
-  assert(products.length >= 31, `products: ${products.length}`);
+  assert(products.length >= 28, `products: ${products.length}`);
   const keys = settings.map((s) => s.key);
   for (const k of ['printPrices', 'faculties', 'heroImage']) assert(keys.includes(k), `missing setting ${k}`);
 });

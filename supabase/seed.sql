@@ -10,7 +10,7 @@ begin
     ('cafeteria', 'Cafeteria', 'Food', 'Fresh sandwiches, salads and Lebanese classics.', 'restaurant', '#E07A3F', 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=70&auto=format&fit=crop', 15, '{1,2,3,4,5,6}', '07:30', '16:00', 1),
     ('coffee', 'Coffee Corner', 'Drinks', 'Coffee, tea, fresh juices and pastries.', 'cafe', '#8B5E3C', 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&q=70&auto=format&fit=crop', 7, '{1,2,3,4,5,6}', '07:00', '17:30', 2),
     ('bookstore', 'Bookstore & Stationery', 'Stationery', 'Notebooks, pens, calculators and study supplies.', 'book', '#2E7D6B', 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=800&q=70&auto=format&fit=crop', 10, '{1,2,3,4,5}', '08:00', '16:00', 3),
-    ('printing', 'Printing Office', 'Printing', 'Print, scan, laminate and bind your documents.', 'print', '#4A5BC4', 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop', 20, '{1,2,3,4,5}', '08:00', '16:30', 4)
+    ('printing', 'Printing Office', 'Printing', 'Print your documents and get them delivered to class.', 'print', '#4A5BC4', 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop', 20, '{1,2,3,4,5}', '08:00', '16:30', 4)
   on conflict (id) do update set name = excluded.name, category = excluded.category, description = excluded.description, icon = excluded.icon, color = excluded.color, cover = excluded.cover, prep_time = excluded.prep_time, open_days = excluded.open_days, open = excluded.open, close = excluded.close, sort_order = excluded.sort_order;
   -- one team (one staff account) for the Cafeteria and the Coffee Corner
   update public.stores set team = 'cafeteria' where id in ('cafeteria', 'coffee');
@@ -44,10 +44,9 @@ begin
     ('p26', 'bookstore', 'Accessories', 'Scientific Calculator', '🧮', 'https://images.unsplash.com/photo-1564939558297-fc396f18e5c7?w=800&q=70&auto=format&fit=crop', 18, 0, '240-function scientific calculator, exam approved.', '[]'::jsonb),
     ('p27', 'bookstore', 'Accessories', 'USB Flash Drive 32GB', '💾', '', 6.5, 19, 'USB 3.0 flash drive.', '[]'::jsonb),
     ('p28', 'bookstore', 'Accessories', '30 cm Ruler', '📏', '', 0.75, 5, 'Transparent plastic ruler.', '[]'::jsonb),
-    ('p29', 'printing', 'Services', 'Scan to PDF (10 pages)', '📠', 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop', 1, 12, 'We scan your papers and email you the PDF.', '[]'::jsonb),
-    ('p30', 'printing', 'Services', 'A4 Lamination', '🪪', '', 1, 19, 'Lamination of one A4 sheet.', '[]'::jsonb),
-    ('p31', 'printing', 'Supplies', 'Clear Plastic Folder', '📁', '', 0.5, 5, 'A4 plastic sleeve folder.', '[]'::jsonb)
   on conflict (id) do update set store_id = excluded.store_id, category = excluded.category, name = excluded.name, emoji = excluded.emoji, image = excluded.image, price = excluded.price, stock = excluded.stock, description = excluded.description, options = excluded.options;
+  -- Printing Office is the print form only (no Services / Supplies products)
+  delete from public.products where store_id = 'printing';
 
   insert into public.buildings (id, name, description) values
     ('A', 'Building A', 'Admission building'),

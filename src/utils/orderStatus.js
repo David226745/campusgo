@@ -28,9 +28,9 @@ export function stepHint(step, order) {
     case 'Received':
       return 'Waiting for the store to confirm';
     case 'Confirmed':
-      return 'The store is preparing your order';
+      return order.storeId === 'printing' ? 'The Printing Office is printing your document' : 'The store is preparing your order';
     case 'Ready':
-      return 'Packed and waiting for a courier';
+      return order.storeId === 'printing' ? 'Printed – waiting for a courier' : 'Packed and waiting for a courier';
     case 'Assigned':
       return `${courier} is heading to pick it up`;
     case 'On the way':

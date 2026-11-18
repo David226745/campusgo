@@ -27,6 +27,7 @@ export function useStoreTicket() {
     );
 
   return (order) => {
+    const isPrint = order.storeId === 'printing' || order.team === 'printing' || order.items?.some((i) => i.productId === 'print-job');
     switch (order.status) {
       case 'Received':
         return {
@@ -36,9 +37,15 @@ export function useStoreTicket() {
           ],
         };
       case 'Confirmed':
-        return { note: 'Approved – preparing', actions: [{ title: 'Mark as ready', icon: 'bag-check', run: () => storeAction(order.id, 'ready') }] };
+        // Printing Office: staff prints the document physically, then hands it to the courier
+        return isPrint
+          ? {
+              note: 'Approved – print the document, then mark it ready for the courier',
+              actions: [{ title: 'Printed – ready for courier', icon: 'print', run: () => storeAction(order.id, 'ready') }],
+            }
+          : { note: 'Approved – preparing', actions: [{ title: 'Mark as ready', icon: 'bag-check', run: () => storeAction(order.id, 'ready') }] };
       case 'Ready':
-        return { note: 'Ready – waiting for a courier to accept it' };
+        return { note: isPrint ? 'Printed and packed – waiting for a courier to pick it up' : 'Ready – waiting for a courier to accept it' };
       case 'Assigned':
         return { note: 'The courier is coming to pick it up' };
       case 'On the way':

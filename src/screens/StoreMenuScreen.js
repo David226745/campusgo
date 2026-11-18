@@ -112,7 +112,13 @@ export default function StoreMenuScreen({ route, navigation }) {
         keyExtractor={(s) => s.title}
         renderItem={renderSection}
         ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyState icon="fast-food-outline" title="No products yet" message="This store has nothing on its menu yet." />}
+        ListEmptyComponent={
+          store.id === 'printing' ? (
+            <EmptyState icon="print-outline" title="Use Print a document" message="Order prints from the button above — they are delivered to your classroom." />
+          ) : (
+            <EmptyState icon="fast-food-outline" title="No products yet" message="This store has nothing on its menu yet." />
+          )
+        }
       />
       <QuickViewModal
         productId={quickViewId}

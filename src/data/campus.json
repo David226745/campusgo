@@ -76,7 +76,7 @@
       "id": "printing",
       "name": "Printing Office",
       "category": "Printing",
-      "description": "Print, scan, laminate and bind your documents.",
+      "description": "Print your documents and get them delivered to class.",
       "icon": "print",
       "color": "#4A5BC4",
       "cover": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop",
@@ -583,18 +583,6 @@
       "options": []
     },
     {
-      "id": "p29",
-      "store_id": "printing",
-      "category": "Services",
-      "name": "Scan to PDF (10 pages)",
-      "emoji": "📠",
-      "image": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop",
-      "price": 1,
-      "stock": 12,
-      "description": "We scan your papers and email you the PDF.",
-      "options": []
-    },
-    {
       "id": "p3",
       "store_id": "cafeteria",
       "category": "Sandwiches",
@@ -604,30 +592,6 @@
       "price": 3.5,
       "stock": 19,
       "description": "Tuna, corn, lettuce and light mayo.",
-      "options": []
-    },
-    {
-      "id": "p30",
-      "store_id": "printing",
-      "category": "Services",
-      "name": "A4 Lamination",
-      "emoji": "🪪",
-      "image": "",
-      "price": 1,
-      "stock": 19,
-      "description": "Lamination of one A4 sheet.",
-      "options": []
-    },
-    {
-      "id": "p31",
-      "store_id": "printing",
-      "category": "Supplies",
-      "name": "Clear Plastic Folder",
-      "emoji": "📁",
-      "image": "",
-      "price": 0.5,
-      "stock": 5,
-      "description": "A4 plastic sleeve folder.",
       "options": []
     },
     {
