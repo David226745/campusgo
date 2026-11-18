@@ -1,12 +1,12 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 // Notifications shown by the phone itself (local notifications): order status changes,
 // new orders for a store, password requests for the admin.
-// They appear while the app is open or in the background. When the app is fully closed
-// nothing runs, so nothing is shown (that would need server push notifications).
-// On the web, the browser's own notifications are used (they also show when the tab is
-// in the background), if the user allows them.
+// They are shown ONLY while the app is open and on screen: nothing is shown when the
+// app is in the background, closed, or the phone is locked / off.
+// On the web, the browser's own notifications are used while the tab is visible, if the
+// user allows them.
 
 let ready = null;
 
@@ -47,8 +47,15 @@ export function setupNotifications() {
   return ready;
 }
 
-// Shows a notification right away
+// true while the user is looking at the app
+function appOnScreen() {
+  if (Platform.OS === 'web') return typeof document === 'undefined' || document.visibilityState === 'visible';
+  return AppState.currentState === 'active';
+}
+
+// Shows a notification right away (only if the app is open and on screen)
 export async function notify(title, body) {
+  if (!appOnScreen()) return;
   try {
     await setupNotifications();
     if (Platform.OS === 'web') {

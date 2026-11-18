@@ -10,7 +10,8 @@ export const roleOf = (u) => u?.duty?.kind || u?.role || (u?.faculty === 'Staff'
 
 const AuthContext = createContext(null);
 
-const toDuty = (row) => (row ? { kind: row.kind, team: row.team } : null);
+// zones: buildings a courier delivers to (empty = all buildings)
+const toDuty = (row) => (row ? { kind: row.kind, team: row.team, zones: row.delivery_zones || [] } : null);
 
 // Database row (profiles table) -> object used by the screens
 const toUser = (row, duty = null) => ({
@@ -42,7 +43,7 @@ export function AuthProvider({ children }) {
       const [row, duty] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).single().then(check),
         // no assignment (or the dispatch tables are not installed yet): a regular account
-        supabase.from('staff_assignments').select('kind, team').eq('user_id', userId).maybeSingle().then((r) => r.data),
+        supabase.from('staff_assignments').select('kind, team, delivery_zones').eq('user_id', userId).maybeSingle().then((r) => r.data),
       ]);
       const profile = toUser(row, toDuty(duty));
       setUser(profile);
@@ -51,6 +52,14 @@ export function AuthProvider({ children }) {
     },
     [setDarkMode]
   );
+
+  // Courier: buildings they deliver to (ids, e.g. ['A', 'D']; empty = all). Returns an error message or null.
+  const setMyDeliveryZones = async (zones) => {
+    const { error } = await supabase.rpc('set_my_delivery_zones', { p_zones: zones });
+    if (error) return errorMessage(error);
+    setUser((u) => (u ? { ...u, duty: { ...u.duty, zones } } : u));
+    return null;
+  };
 
   // Dark mode switch: change the screen right away and save the choice in Supabase
   const setDarkPreference = async (enabled) => {
@@ -229,6 +238,7 @@ export function AuthProvider({ children }) {
         refreshUsers,
         reloadProfile: () => (user ? loadProfile(user.id) : null),
         setDarkPreference,
+        setMyDeliveryZones,
         login,
         signup,
         logout,

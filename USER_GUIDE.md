@@ -31,7 +31,7 @@ CampusGo lets students and staff of Université Antonine order from the campus c
 
 **Forgot your password?** Tap **Forgot password?** under the password field. Enter your university email, your student/staff ID and the phone number of your account, then your new password.
 - Students: the new password works right away.
-- Store teams and couriers: the request is sent to the admin. The new password works once the admin approves it.
+- Store teams and couriers: the request is sent to the admin. The new password works once the admin approves it. The Login and Sign-up pages show a message with the answer: **waiting** (yellow), **approved** (green: sign in with the new password) or **rejected** (red: the old password still works). Tap ✕ to hide it.
 
 Every time the app is opened (or restarted), it asks you to sign in again. While your account loads, a grey outline of the app (a skeleton screen) is shown for a moment.
 

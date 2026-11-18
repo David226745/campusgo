@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, FormInput } from '../../components/UI';
 import { useAuth } from '../../context/AuthContext';
 import DbStatus from '../../components/DbStatus';
+import PasswordRequestStatus from '../../components/PasswordRequestStatus';
 import { radius, shadow, spacing } from '../../theme';
 import { useStyles } from '../../context/ThemeContext';
 
@@ -52,6 +53,8 @@ export default function LoginScreen({ navigation }) {
       {/* Form card overlapping the hero */}
       <View style={styles.form}>
         <Text style={styles.formTitle}>Sign in</Text>
+        {/* answer of the admin to a password request sent from this phone */}
+        <PasswordRequestStatus />
         <FormInput
           label="University email"
           icon="mail-outline"

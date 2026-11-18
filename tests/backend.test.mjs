@@ -821,7 +821,11 @@ const courierX = await staffAccount(client(), 7, 'courier', null);
 let requestId;
 await test('a courier only sends a request: the old password still works', async () => {
   const pw = `newcourier${run}3`;
-  assert((await ok(forgot(courierX, pw))) === 'pending', 'not pending');
+  const res = await ok(forgot(courierX, pw));
+  assert(/^pending:\d+$/.test(res), `not pending: ${res}`);
+  courierX.requestId = Number(res.split(':')[1]);
+  assert((await ok(guest.rpc('password_request_result', { p_id: courierX.requestId, p_email: courierX.email }))) === 'pending', 'result not pending');
+  assert((await ok(guest.rpc('password_request_result', { p_id: courierX.requestId, p_email: 'someone@ua.edu.lb' }))) === null, 'result visible with another email');
   await signIn(client(), courierX.email, courierX.password);
   const { error } = await client().auth.signInWithPassword({ email: courierX.email, password: pw });
   assert(error, 'new password works before approval');
@@ -833,12 +837,29 @@ await test('the admin approves: the new password works and the log shows it', as
   assert(r.status === 'done' && r.decided_at, JSON.stringify(r));
   await signIn(client(), courierX.email, `newcourier${run}3`);
   await refused(admin.rpc('admin_decide_password_reset', { p_id: requestId, p_approve: true }), 'already handled');
+  assert((await ok(guest.rpc('password_request_result', { p_id: courierX.requestId, p_email: courierX.email }))) === 'approved', 'not approved');
 });
 await test('the admin rejects a request: the password does not change', async () => {
   await ok(forgot(courierX, `rejected${run}4`));
   const id = (await ok(admin.from('password_resets').select('id').eq('email', courierX.email).eq('status', 'pending').single())).id;
   await ok(admin.rpc('admin_decide_password_reset', { p_id: id, p_approve: false }));
   await signIn(client(), courierX.email, `newcourier${run}3`);
+  assert((await ok(guest.rpc('password_request_result', { p_id: id, p_email: courierX.email }))) === 'rejected', 'not rejected');
+});
+
+section('16d. Courier delivery area');
+await test('a courier chooses the buildings they deliver to', async () => {
+  const c = client();
+  await signIn(c, courierX.email, `newcourier${run}3`);
+  assert(JSON.stringify(await ok(c.rpc('set_my_delivery_zones', { p_zones: ['A', 'D'] }))) === '["A","D"]', 'zones not saved');
+  const row = await ok(c.from('staff_assignments').select('delivery_zones').eq('user_id', courierX.id).single());
+  assert(row.delivery_zones.join() === 'A,D', row.delivery_zones.join());
+  await refused(c.rpc('set_my_delivery_zones', { p_zones: ['Z'] }), 'Unknown building');
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: [] })); // back to every building
+});
+await test('a student or a store team cannot choose a delivery area', async () => {
+  await refused(a.rpc('set_my_delivery_zones', { p_zones: ['A'] }), 'Only a courier');
+  await refused(team.rpc('set_my_delivery_zones', { p_zones: ['A'] }), 'Only a courier');
 });
 await test('admin passwords cannot be reset this way', async () => {
   const me = await ok(admin.from('profiles').select('email, student_id, phone').eq('email', ADMIN.email).single());

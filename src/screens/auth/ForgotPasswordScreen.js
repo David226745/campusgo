@@ -7,6 +7,7 @@ import { useDialog } from '../../context/DialogContext';
 import { useStyles } from '../../context/ThemeContext';
 import { spacing } from '../../theme';
 import { EMAIL_DOMAIN } from './LoginScreen';
+import { rememberPasswordRequest } from '../../components/PasswordRequestStatus';
 
 /**
  * Forgot password. The account is identified by its e-mail, student/staff ID and phone
@@ -49,9 +50,11 @@ export default function ForgotPasswordScreen({ navigation }) {
     if (data === 'done') {
       showDialog('Password changed', 'You can now sign in with your new password.', [{ text: 'Sign in', onPress: () => navigation.goBack() }], 'checkmark-circle-outline');
     } else {
+      // "pending:<id>": remembered so the Login / Sign-up pages show the admin's answer
+      await rememberPasswordRequest({ id: Number(String(data).split(':')[1]), email });
       showDialog(
         'Request sent to the admin',
-        'Store team and courier passwords must be approved by the admin. Your new password will work once the admin approves the request.',
+        'Store team and courier passwords must be approved by the admin. Your new password will work once the admin approves the request. The answer will appear on the sign-in page.',
         [{ text: 'OK', onPress: () => navigation.goBack() }],
         'time-outline'
       );

@@ -8,7 +8,7 @@ import { useCatalog } from '../../context/CatalogContext';
 import { useOrderBoard } from '../../context/OrderBoardContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
 import { useDialog } from '../../context/DialogContext';
-import { AppButton, SectionTitle } from '../../components/UI';
+import { AppButton, Chip, SectionTitle } from '../../components/UI';
 import { radius, shadow, spacing } from '../../theme';
 
 // Profile tab of store teams and couriers
@@ -16,8 +16,20 @@ export default function StaffProfileScreen() {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { user, logout } = useAuth();
-  const { teams } = useCatalog();
+  const { user, logout, setMyDeliveryZones } = useAuth();
+  const { teams, buildings } = useCatalog();
+  const zones = user.duty?.zones || []; // courier: buildings they deliver to (empty = all)
+
+  // Tap a building to add it to / remove it from the delivery area (saved right away)
+  const toggleZone = async (id) => {
+    const next = zones.includes(id) ? zones.filter((z) => z !== id) : [...zones, id].sort();
+    const err = await setMyDeliveryZones(next);
+    if (err) showDialog('Delivery area', err);
+  };
+  const allZones = async () => {
+    const err = await setMyDeliveryZones([]);
+    if (err) showDialog('Delivery area', err);
+  };
   const { orders, ring } = useOrderBoard();
   const courier = roleOf(user) === 'courier';
   const team = teams.find((t) => t.id === user.duty?.team);
@@ -64,6 +76,25 @@ export default function StaffProfileScreen() {
         ))}
       </View>
 
+      {courier ? (
+        <>
+          <SectionTitle>My delivery area</SectionTitle>
+          <Text style={styles.hint}>
+            {zones.length
+              ? `You get a notification only for ready orders going to: ${zones
+                  .map((id) => buildings.find((b) => b.id === id)?.name || id)
+                  .join(', ')}.`
+              : 'You get a notification for ready orders going to every building. Tap the buildings you deliver to.'}
+          </Text>
+          <View style={styles.chips}>
+            <Chip label="All buildings" icon="globe-outline" selected={!zones.length} onPress={allZones} />
+            {buildings.map((b) => (
+              <Chip key={b.id} label={b.name} selected={zones.includes(b.id)} onPress={() => toggleZone(b.id)} />
+            ))}
+          </View>
+        </>
+      ) : null}
+
       <SectionTitle>Notifications</SectionTitle>
       <Text style={styles.hint}>
         {courier ? 'A sound plays when an order is ready for pick-up.' : 'A sound plays when a new order arrives.'} Keep the app open and the volume up.
@@ -93,4 +124,5 @@ const makeStyles = (colors) =>
     statValue: { fontSize: 28, fontWeight: '900', color: colors.text, marginTop: spacing.sm },
     statLabel: { fontSize: 13, color: colors.muted, fontWeight: '700' },
     hint: { color: colors.muted, fontSize: 13, marginBottom: spacing.md, lineHeight: 19 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap' },
   });
