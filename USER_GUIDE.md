@@ -95,14 +95,28 @@ Limits: pages and copies must be greater than 0, and an order can have at most *
 - The **minimum order** is **$2**.
 
 **Checkout:**
-1. **Delivery location:** choose a building, then tap your room. Every building has the same rooms, floor by floor:
+1. **Delivery location:** tap your building on the **campus map** (or choose it in the list under the map), then tap your room. The selected building is outlined on the map with a check mark.
+
+   | Building | |
+   |---|---|
+   | A | Admission building |
+   | B | Nursing building |
+   | C | Engineering building |
+   | D | Engineering building |
+   | G | Business building |
+   | H | Sports Science building |
+   | K | Main building |
+
+   Every building has the same rooms, floor by floor:
    - Floor 1: 1.1, 1.4, 1.5, 1.6, 1.7
    - Floor 2: 2.1, 2.4, 2.5, 2.6, 2.7
    - Floor 3: 3.1, 3.4, 3.5, 3.6, 3.7
 
    The room starts with the building letter: building D, room 1.1 is **D1.1**. If you have saved locations, tap one to fill both.
+
+   You can also choose the **Green Field** (tap the sports field on the map): an outdoor place with no rooms, where the courier meets you on the field.
 2. **Delivery time:** choose a class-break slot. A slot is greyed out if it has already passed or if the store doesn't have enough time to prepare the order.
-3. **Payment:** choose **Campus Wallet** or **Cash on delivery**. Wallet payment is refused if your balance is too low.
+3. **Payment:** choose **Campus Wallet**, **Cash on delivery** or **Whish Money**. Wallet or Whish payment is refused if the balance is too low. If no Whish account is linked yet, tapping **Whish Money** opens the screen to link one. A cancelled or rejected order is refunded where it was paid from (wallet or Whish).
 4. Check the summary and tap **Place order**, then confirm.
 
 ---
@@ -137,8 +151,15 @@ The tracking screen opens right after you place an order. You can also open it f
 
 **Campus Wallet:**
 - Every new account starts with $20.
-- To top up (simulated), choose an amount ($5, $10, $20 or $50) and tap **Top up**.
+- To top up, choose where the money comes from (**Card**, simulated, or **Whish Money**), choose an amount ($5, $10, $20 or $50) and tap **Top up**.
 - The transactions list shows top-ups (green), payments (red) and refunds.
+
+**Whish Money (demo account):** Profile → **Whish Money**.
+- No real Whish account or money is used: this is a dummy account for the demo.
+- To link it: enter a phone number and the name on the account, tap **Send code**, then type the 4-digit code shown in the "simulated SMS" message and tap **Link account**. The account starts with $100.
+- **Add $50** adds demo money (up to $1,000). **Top up wallet** moves money from Whish to your Campus Wallet.
+- Pay an order with Whish at checkout. The Whish transactions list shows every payment, top-up and refund.
+- **Unlink Whish account** removes the demo account and its history (your Campus Wallet is not changed).
 
 ---
 

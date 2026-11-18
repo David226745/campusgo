@@ -6,8 +6,9 @@ import { useCatalog } from '../context/CatalogContext';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, FormInput, SectionTitle } from '../components/UI';
-import RoomPicker, { isValidRoom } from '../components/RoomPicker';
-import { money } from '../utils/helpers';
+import CampusMap from '../components/CampusMap';
+import RoomPicker, { defaultRoom, isValidRoom } from '../components/RoomPicker';
+import { money, placeLabel } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
 import { useKeyboardHeight } from '../components/KeyboardScroll';
 import { radius, shadow, spacing } from '../theme';
@@ -19,7 +20,7 @@ export default function ProfileScreen({ navigation }) {
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
   const { user, logout } = useAuth();
-  const { wallet, locations, addLocation, removeLocation, orders } = useApp();
+  const { wallet, whish, locations, addLocation, removeLocation, orders } = useApp();
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('');
   const [buildingId, setBuildingId] = useState(null);
@@ -35,11 +36,18 @@ export default function ProfileScreen({ navigation }) {
     .toUpperCase();
   const delivered = orders.filter((o) => o.status === 'Delivered').length;
 
+  // Chosen on the map or in the list. Green Field: no room to choose.
+  const chooseBuilding = (id) => {
+    const b = catalog.buildings.find((x) => x.id === id);
+    setBuildingId(id);
+    if (!isValidRoom(b, room, catalog.rooms)) setRoom(defaultRoom(b));
+  };
+
   const saveLocation = async () => {
     const e = {};
     if (!label.trim()) e.label = 'Give this location a name (e.g. My Lab).';
     if (!buildingId) e.building = 'Choose a building.';
-    else if (!isValidRoom(buildingId, room, catalog.rooms)) e.room = 'Choose a room.';
+    else if (!isValidRoom(catalog.buildings.find((b) => b.id === buildingId), room, catalog.rooms)) e.room = 'Choose a room.';
     setErrors(e);
     if (Object.keys(e).length) return;
     const err = await addLocation({ label: label.trim(), buildingId, room });
@@ -86,6 +94,13 @@ export default function ProfileScreen({ navigation }) {
       <Card style={styles.menu}>
         <MenuRow icon="wallet" title="Campus wallet" subtitle={`Balance ${money(wallet.balance)}`} onPress={() => navigation.navigate('Wallet')} />
         <View style={styles.divider} />
+        <MenuRow
+          icon="phone-portrait"
+          title="Whish Money"
+          subtitle={whish ? `Demo account · balance ${money(whish.balance)}` : 'Link your demo Whish account'}
+          onPress={() => navigation.navigate('Whish')}
+        />
+        <View style={styles.divider} />
         <MenuRow icon="create" title="Edit profile" subtitle={`Phone ${user.phone}`} onPress={() => navigation.navigate('EditProfile')} />
       </Card>
 
@@ -105,18 +120,11 @@ export default function ProfileScreen({ navigation }) {
       {adding ? (
         <Card style={{ marginBottom: spacing.md }}>
           <FormInput label="Name" icon="bookmark-outline" placeholder="e.g. My Lab" value={label} onChangeText={setLabel} error={errors.label} />
-          <Text style={styles.small}>Building</Text>
+          <CampusMap value={buildingId} onChange={chooseBuilding} />
+          <Text style={[styles.small, { marginTop: spacing.sm }]}>Building</Text>
           <View style={styles.chips}>
             {catalog.buildings.map((b) => (
-              <Chip
-                key={b.id}
-                label={b.name}
-                selected={buildingId === b.id}
-                onPress={() => {
-                  setBuildingId(b.id);
-                  if (!isValidRoom(b.id, room, catalog.rooms)) setRoom('');
-                }}
-              />
+              <Chip key={b.id} label={b.name} selected={buildingId === b.id} onPress={() => chooseBuilding(b.id)} />
             ))}
           </View>
           {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
@@ -148,7 +156,7 @@ export default function ProfileScreen({ navigation }) {
           <View style={{ flex: 1, marginLeft: spacing.md }}>
             <Text style={styles.locLabel}>{item.label}</Text>
             <Text style={styles.locSub}>
-              {catalog.buildings.find((b) => b.id === item.buildingId)?.name}, Room {item.room}
+              {placeLabel(catalog.buildings.find((b) => b.id === item.buildingId)?.name, item.room)}
             </Text>
           </View>
           <TouchableOpacity onPress={() => removeLocation(item.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${item.label}`}>

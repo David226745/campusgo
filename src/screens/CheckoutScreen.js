@@ -5,9 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { cartStockProblems, useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, Row } from '../components/UI';
-import RoomPicker, { isValidRoom } from '../components/RoomPicker';
+import CampusMap from '../components/CampusMap';
+import RoomPicker, { defaultRoom, hasRooms, isValidRoom } from '../components/RoomPicker';
 import { getSlotState, isStoreOpen, slotLabel } from '../utils/time';
-import { deliveryFeeFor, MIN_ORDER, money } from '../utils/helpers';
+import { deliveryFeeFor, MIN_ORDER, money, PAYMENT_LABELS, placeLabel } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
 import { radius, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
@@ -16,7 +17,7 @@ export default function CheckoutScreen({ navigation }) {
   const showDialog = useDialog();
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
-  const { cart, cartSubtotal, wallet, locations, placeOrder } = useApp();
+  const { cart, cartSubtotal, wallet, whish, locations, placeOrder } = useApp();
   const store = catalog.getStore(cart.storeId);
 
   const [buildingId, setBuildingId] = useState(null);
@@ -36,8 +37,9 @@ export default function CheckoutScreen({ navigation }) {
 
   // A new building: keep the room only if it belongs to that building
   const chooseBuilding = (id) => {
+    const b = catalog.buildings.find((x) => x.id === id);
     setBuildingId(id);
-    if (!isValidRoom(id, room, catalog.rooms)) setRoom('');
+    if (!isValidRoom(b, room, catalog.rooms)) setRoom(defaultRoom(b)); // Green Field: no room to choose
   };
 
   const applySaved = (loc) => {
@@ -49,9 +51,12 @@ export default function CheckoutScreen({ navigation }) {
     const e = {};
     if (!building) e.building = 'Choose a building.';
     if (!room) e.room = 'Choose a room.';
-    else if (building && !isValidRoom(building.id, room, catalog.rooms)) e.room = `Choose a room of ${building.name}.`;
+    else if (building && !isValidRoom(building, room, catalog.rooms)) e.room = `Choose a room of ${building.name}.`;
     if (!slot) e.slot = 'Choose a delivery time.';
     else if (getSlotState(slot, store).disabled) e.slot = 'This slot is no longer available. Choose another one.';
+    if (payment === 'whish' && !whish) e.payment = 'Link your Whish account first (Profile → Whish Money).';
+    else if (payment === 'whish' && whish.balance < total)
+      e.payment = `Not enough money on Whish (${money(whish.balance)}). Add money to Whish or choose another payment method.`;
     if (payment === 'wallet' && wallet.balance < total)
       e.payment = `Insufficient wallet balance (${money(wallet.balance)}). Top up your wallet or pay cash on delivery.`;
     if (cartSubtotal < MIN_ORDER) e.form = `Minimum order is ${money(MIN_ORDER)}.`;
@@ -67,9 +72,7 @@ export default function CheckoutScreen({ navigation }) {
     if (!validate()) return;
     showDialog(
       'Confirm order',
-      `${store.name}\nDeliver to ${building.name}, Room ${room}\nTime: ${slotLabel(slot)}\nPayment: ${
-        payment === 'wallet' ? 'Campus Wallet' : 'Cash on delivery'
-      }\nTotal: ${money(total)}`,
+      `${store.name}\nDeliver to ${placeLabel(building.name, room)}\nTime: ${slotLabel(slot)}\nPayment: ${PAYMENT_LABELS[payment]}\nTotal: ${money(total)}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -111,7 +114,7 @@ export default function CheckoutScreen({ navigation }) {
                   key={l.id}
                   label={l.label}
                   icon="bookmark"
-                  sublabel={`${buildingName(l.buildingId)}, Room ${l.room}`}
+                  sublabel={placeLabel(buildingName(l.buildingId), l.room)}
                   selected={buildingId === l.buildingId && room === l.room}
                   onPress={() => applySaved(l)}
                 />
@@ -119,7 +122,9 @@ export default function CheckoutScreen({ navigation }) {
             </View>
           </>
         ) : null}
-        <Text style={styles.small}>Building</Text>
+        {/* tap a building on the campus map (or use the list below) */}
+        <CampusMap value={buildingId} onChange={chooseBuilding} />
+        <Text style={[styles.small, { marginTop: spacing.sm }]}>Building</Text>
         {/* Grid of tiles: 48% wide each, wrapping onto several rows */}
         <View style={styles.grid}>
           {catalog.buildings.map((b) => {
@@ -134,7 +139,7 @@ export default function CheckoutScreen({ navigation }) {
                 accessibilityState={{ selected }}
                 accessibilityLabel={`${b.name}, ${b.description}`}
               >
-                <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text>
+                {hasRooms(b) ? <Text style={[styles.tileLetter, selected && styles.onSelected]}>{b.id}</Text> : null}
                 <Text style={[styles.tileName, selected && styles.onSelected]} numberOfLines={1}>
                   {b.name}
                 </Text>
@@ -191,6 +196,13 @@ export default function CheckoutScreen({ navigation }) {
           subtitle="Pay the courier when you receive your order"
           selected={payment === 'cash'}
           onPress={() => setPayment('cash')}
+        />
+        <PayOption
+          icon="phone-portrait"
+          title="Whish Money"
+          subtitle={whish ? `Demo account · balance ${money(whish.balance)}` : 'Not linked yet: tap to link your demo account'}
+          selected={payment === 'whish'}
+          onPress={() => (whish ? setPayment('whish') : navigation.navigate('ProfileTab', { screen: 'Whish', initial: false }))}
         />
         {errors.payment ? <Text style={styles.error}>{errors.payment}</Text> : null}
       </Card>

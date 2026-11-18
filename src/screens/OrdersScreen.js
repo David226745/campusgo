@@ -5,7 +5,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Badge, Chip, EmptyState, statusTone } from '../components/UI';
 import { formatDate } from '../utils/time';
-import { money } from '../utils/helpers';
+import { money, placeLabel } from '../utils/helpers';
 import { customerStatusShort, isActiveOrder } from '../utils/orderStatus';
 import { useDialog } from '../context/DialogContext';
 import { radius, shadow, spacing } from '../theme';
@@ -108,7 +108,7 @@ export default function OrdersScreen({ navigation }) {
             {o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
           </Text>
           <Text style={styles.muted}>
-            #{o.id} · {count} item(s) · {o.building}, Room {o.room}
+            #{o.id} · {count} item(s) · {placeLabel(o.building, o.room)}
           </Text>
 
           <View style={styles.bottom}>

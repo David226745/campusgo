@@ -18,7 +18,7 @@ export function useStoreTicket() {
     new Promise((resolve) =>
       showDialog(
         'Reject order?',
-        order.payment === 'wallet' ? 'The student is refunded and the items go back in stock.' : 'The items go back in stock.',
+        order.payment === 'cash' ? 'The items go back in stock.' : 'The student is refunded and the items go back in stock.',
         [
           { text: 'Keep', style: 'cancel', onPress: () => resolve(null) },
           { text: 'Reject', style: 'destructive', onPress: () => storeAction(order.id, 'reject').then(resolve) },

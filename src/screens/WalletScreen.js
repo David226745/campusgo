@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
-import { AppButton, EmptyState, SectionTitle } from '../components/UI';
+import { AppButton, Chip, EmptyState, SectionTitle } from '../components/UI';
 import { formatDate } from '../utils/time';
 import { money } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
@@ -12,21 +12,42 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 const AMOUNTS = [5, 10, 20, 50];
 
-export default function WalletScreen() {
+export default function WalletScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { wallet, topUp } = useApp();
+  const { wallet, topUp, whish, topUpFromWhish } = useApp();
   const { user } = useAuth();
   const [amount, setAmount] = useState(10);
+  const [source, setSource] = useState(whish ? 'whish' : 'card'); // where the money comes from
+  const [busy, setBusy] = useState(false);
+  const fromWhish = source === 'whish' && !!whish;
 
   const spent = wallet.transactions.filter((t) => t.type === 'debit').reduce((s, t) => s + t.amount, 0);
 
-  const onTopUp = () =>
-    showDialog('Top up wallet', `Add ${money(amount)} to your Campus Wallet? (simulated payment)`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Top up', onPress: () => topUp(amount) },
-    ]);
+  const run = async (request) => {
+    setBusy(true);
+    const err = await request();
+    setBusy(false);
+    if (err) showDialog('Top up', err);
+  };
+
+  const onTopUp = () => {
+    if (fromWhish && whish.balance < amount) {
+      showDialog('Not enough on Whish', `Your Whish balance is ${money(whish.balance)}. Choose a smaller amount or add money to Whish.`);
+      return;
+    }
+    showDialog(
+      'Top up wallet',
+      fromWhish
+        ? `Move ${money(amount)} from your Whish account to your Campus Wallet?`
+        : `Add ${money(amount)} to your Campus Wallet? (simulated card payment)`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Top up', onPress: () => run(() => (fromWhish ? topUpFromWhish(amount) : topUp(amount))) },
+      ]
+    );
+  };
 
   const header = (
     <View>
@@ -48,6 +69,17 @@ export default function WalletScreen() {
       </Text>
 
       <SectionTitle>Top up</SectionTitle>
+      {/* Where the money comes from */}
+      <View style={styles.sources}>
+        <Chip label="Card" icon="card" sublabel="Simulated" selected={!fromWhish} onPress={() => setSource('card')} />
+        <Chip
+          label="Whish Money"
+          icon="phone-portrait"
+          sublabel={whish ? `Balance ${money(whish.balance)}` : 'Tap to link'}
+          selected={fromWhish}
+          onPress={() => (whish ? setSource('whish') : navigation.navigate('Whish'))}
+        />
+      </View>
       {/* Four amounts sharing one row */}
       <View style={styles.amounts}>
         {AMOUNTS.map((a) => {
@@ -67,7 +99,13 @@ export default function WalletScreen() {
           );
         })}
       </View>
-      <AppButton title={`Top up ${money(amount)}`} icon="add-circle-outline" onPress={onTopUp} style={{ marginTop: spacing.md }} />
+      <AppButton
+        title={fromWhish ? `Top up ${money(amount)} from Whish` : `Top up ${money(amount)}`}
+        icon="add-circle-outline"
+        onPress={onTopUp}
+        loading={busy}
+        style={{ marginTop: spacing.md }}
+      />
 
       <SectionTitle>Transactions</SectionTitle>
     </View>
@@ -107,6 +145,7 @@ export default function WalletScreen() {
 
 const makeStyles = (colors) =>
   StyleSheet.create({
+    sources: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm },
     screen: { backgroundColor: colors.bg },
     cardFace: { backgroundColor: colors.secondary, borderRadius: radius.lg, padding: spacing.xl, ...shadow(colors) },
     cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

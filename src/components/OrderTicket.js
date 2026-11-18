@@ -7,7 +7,7 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 import { AppButton, Badge, statusTone } from './UI';
 import OpenFileButton from './OpenFileButton';
 import { formatDate } from '../utils/time';
-import { money } from '../utils/helpers';
+import { money, placeLabel } from '../utils/helpers';
 import { statusShort } from '../utils/orderStatus';
 import { radius, shadow, spacing } from '../theme';
 
@@ -62,10 +62,10 @@ export default function OrderTicket({ order, actions = [], note }) {
           ))}
         </View>
 
-        <Line icon="location" text={`${order.building}, Room ${order.room}`} bold />
+        <Line icon="location" text={placeLabel(order.building, order.room)} bold />
         <Line icon="time" text={`Delivery ${order.slot}`} />
         <Line icon="person" text={order.customerName || 'Customer'} phone={order.customerPhone} />
-        <Line icon="card" text={`${money(order.total)} · ${order.payment === 'wallet' ? 'Paid with wallet' : 'Cash on delivery'}`} />
+        <Line icon="card" text={`${money(order.total)} · ${order.payment === 'wallet' ? 'Paid with wallet' : order.payment === 'whish' ? 'Paid with Whish' : 'Cash on delivery'}`} />
         {order.status !== 'Cancelled' ? (
           <Line
             icon="bicycle"

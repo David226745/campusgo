@@ -165,7 +165,12 @@ await test('a signed-out visitor can read stores, products and settings', async 
   for (const k of ['printPrices', 'faculties', 'heroImage']) assert(keys.includes(k), `missing setting ${k}`);
 });
 await test('buildings and delivery slots are available', async () => {
-  assert((await ok(guest.from('buildings').select('*'))).length === 6, 'buildings');
+  // the 7 campus buildings on the map (A, B, C, D, G, H, K) + the Green Field; E and F were removed
+  const places = await ok(guest.from('buildings').select('id, description').order('id'));
+  assert(places.map((p) => p.id).join() === 'A,B,C,D,G,GF,H,K', `buildings: ${places.map((p) => p.id)}`);
+  const desc = Object.fromEntries(places.map((p) => [p.id, p.description]));
+  assert(desc.A === 'Admission building' && desc.B === 'Nursing building' && desc.C === 'Engineering building' && desc.D === 'Engineering building', JSON.stringify(desc));
+  assert(desc.G === 'Business building' && desc.H === 'Sports Science building' && desc.K === 'Main building', JSON.stringify(desc));
   assert((await ok(guest.from('delivery_slots').select('*'))).length === 6, 'slots');
 });
 await test('a signed-out visitor cannot see accounts, orders, wallets or carts', async () => {
@@ -629,6 +634,95 @@ await test('top-up adds the money and a transaction', async () => {
   const before = await balanceOf(a, userA.id);
   await ok(a.rpc('top_up', { p_amount: 10 }));
   assert((await balanceOf(a, userA.id)) === before + 10, 'balance not increased');
+});
+
+section('12b. Whish Money (dummy accounts)');
+const whishOf = async (c) => (await ok(c.from('whish_accounts').select('balance').maybeSingle()))?.balance;
+const cash = (n) => Math.round(Number(n) * 100);
+await test('refuses an invalid Whish phone number', () => refused(a.rpc('link_whish', { p_phone: '12', p_holder: 'Test' }), 'Lebanese'));
+await test('links a dummy account with $100 and a first transaction', async () => {
+  const acc = await ok(a.rpc('link_whish', { p_phone: '71 123 456', p_holder: 'Test Student 1' }));
+  assert(acc.phone === '71123456' && Number(acc.balance) === 100, JSON.stringify(acc));
+  const tx = await ok(a.from('whish_transactions').select('label'));
+  assert(tx.length === 1 && tx[0].label === 'Demo balance', JSON.stringify(tx));
+});
+await test('a second Whish account cannot be linked', () => refused(a.rpc('link_whish', { p_phone: '71123456', p_holder: 'Again' }), 'already linked'));
+await test('a student cannot change the Whish balance directly', async () => {
+  const rows = await ok(a.from('whish_accounts').update({ balance: 9999 }).eq('user_id', userA.id).select());
+  assert(rows.length === 0, 'balance changed');
+  await refused(a.from('whish_accounts').insert({ user_id: userB.id, phone: '71000000', holder_name: 'X', balance: 9999 }));
+  await refused(a.from('whish_transactions').insert({ user_id: userA.id, type: 'credit', amount: 500, label: 'free money' }));
+});
+await test("student B cannot see student A's Whish account", async () => {
+  assert((await ok(b.from('whish_accounts').select('*'))).length === 0, 'B sees A');
+  assert((await ok(b.from('whish_transactions').select('*'))).length === 0, 'B sees A transactions');
+});
+await test('"Add demo money" adds $50', async () => {
+  await ok(a.rpc('whish_add_demo_funds'));
+  assert(Number(await whishOf(a)) === 150, `balance ${await whishOf(a)}`);
+});
+await test('top up the CampusGo wallet from Whish', async () => {
+  const wallet = await balanceOf(a, userA.id);
+  await refused(a.rpc('whish_top_up_wallet', { p_amount: 7 }), 'Choose');
+  await ok(a.rpc('whish_top_up_wallet', { p_amount: 20 }));
+  assert(Number(await whishOf(a)) === 130, 'Whish not debited');
+  assert(cash(await balanceOf(a, userA.id)) === cash(wallet) + 2000, 'wallet not credited');
+  const t = await ok(a.from('wallet_transactions').select('label').order('created_at', { ascending: false }).limit(1).single());
+  assert(t.label === 'Top-up from Whish', t.label);
+});
+let whishOrder;
+await test('pays an order with Whish: Whish balance goes down, the wallet does not', async () => {
+  const wallet = await balanceOf(a, userA.id);
+  await ok(admin.from('products').update({ stock: 20 }).eq('id', cheap.id));
+  whishOrder = await ok(order(a, TEST_STORE, [line(cheap, 3)], 'whish')); // $3 + $0.50
+  assert(whishOrder.payment === 'whish', whishOrder.payment);
+  assert(cash(await whishOf(a)) === 13000 - 350, `whish ${await whishOf(a)}`);
+  assert(cash(await balanceOf(a, userA.id)) === cash(wallet), 'wallet changed');
+});
+await test('cancelling a Whish order refunds Whish', async () => {
+  await ok(a.rpc('cancel_order', { p_order_id: whishOrder.id }));
+  assert(Number(await whishOf(a)) === 130, `whish ${await whishOf(a)}`);
+});
+await test('a store rejecting a Whish order refunds Whish', async () => {
+  const o = await ok(order(a, TEST_STORE, [line(cheap, 2)], 'whish'));
+  await ok(team.rpc('store_update_order', { p_order_id: o.id, p_action: 'reject' }));
+  assert(Number(await whishOf(a)) === 130, `whish ${await whishOf(a)}`);
+});
+await test('paying with Whish without a linked account is refused', () => refused(order(b, TEST_STORE, [line(cheap, 3)], 'whish'), 'Link your Whish'));
+await test('paying more than the Whish balance is refused', async () => {
+  await ok(admin.from('products').update({ stock: 50 }).eq('id', pricey.id));
+  await refused(order(a, TEST_STORE, [line(pricey, 5)], 'whish'), 'Not enough money on Whish'); // $150 > $130
+});
+await test('unlinking removes the account and its history', async () => {
+  await ok(a.rpc('unlink_whish'));
+  assert((await whishOf(a)) === undefined, 'still linked');
+  assert((await ok(a.from('whish_transactions').select('id'))).length === 0, 'history left');
+});
+
+section('12c. Green Field (delivery place without rooms)');
+await test('the Green Field is a delivery place without rooms', async () => {
+  const g = await ok(guest.from('buildings').select('*').eq('id', 'GF').single());
+  assert(g.name === 'Green Field' && g.has_rooms === false, JSON.stringify(g));
+});
+const toField = (room) =>
+  a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: 'Green Field', p_room: room, p_slot: '15:45–16:00', p_payment: 'cash' });
+await test('an order to the Green Field is accepted', async () => {
+  const o = await ok(toField('Green Field'));
+  assert(o.building === 'Green Field' && o.room === 'Green Field', `${o.building} / ${o.room}`);
+  await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+});
+await test('the Green Field has no numbered rooms', () => refused(toField('GF1.1'), 'Choose a room'));
+await test('the new buildings G and H have rooms; removed buildings are refused', async () => {
+  for (const [building, room] of [['Building G', 'G2.4'], ['Building H', 'H3.7'], ['Building K', 'K1.1']]) {
+    const o = await ok(a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: building, p_room: room, p_slot: '15:45–16:00', p_payment: 'cash' }));
+    await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+  }
+  await refused(a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: 'Building E', p_room: 'E1.1', p_slot: '15:45–16:00', p_payment: 'cash' }), 'Choose a room');
+  await refused(a.from('saved_locations').insert({ user_id: userA.id, label: 'Old', building_id: 'F', room: 'F1.1' }), 'Choose a room');
+});
+await test('a saved location on the Green Field', async () => {
+  const loc = await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'Field', building_id: 'GF', room: 'Green Field' }).select().single());
+  await ok(a.from('saved_locations').delete().eq('id', loc.id));
 });
 
 section('13. Saved locations');

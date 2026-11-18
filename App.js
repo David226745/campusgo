@@ -30,6 +30,7 @@ import OrderTrackingScreen from './src/screens/OrderTrackingScreen';
 import OrdersScreen from './src/screens/OrdersScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import WalletScreen from './src/screens/WalletScreen';
+import WhishScreen from './src/screens/WhishScreen';
 import EditProfileScreen from './src/screens/EditProfileScreen';
 
 import AdminStoresScreen from './src/screens/admin/AdminStoresScreen';
@@ -142,6 +143,7 @@ function ProfileStackScreen() {
     <ProfileStack.Navigator screenOptions={options}>
       <ProfileStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
       <ProfileStack.Screen name="Wallet" component={WalletScreen} options={{ title: 'Campus wallet' }} />
+      <ProfileStack.Screen name="Whish" component={WhishScreen} options={{ title: 'Whish Money' }} />
       <ProfileStack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Edit profile' }} />
     </ProfileStack.Navigator>
   );
