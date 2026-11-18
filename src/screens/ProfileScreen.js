@@ -6,6 +6,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, FormInput, SectionTitle } from '../components/UI';
+import CampusMap from '../components/CampusMap';
 import RoomPicker, { defaultRoom, isValidRoom } from '../components/RoomPicker';
 import { money, placeLabel } from '../utils/helpers';
 import { useDialog } from '../context/DialogContext';
@@ -34,6 +35,13 @@ export default function ProfileScreen({ navigation }) {
     .join('')
     .toUpperCase();
   const delivered = orders.filter((o) => o.status === 'Delivered').length;
+
+  // Chosen on the map or in the list. Green Field: no room to choose.
+  const chooseBuilding = (id) => {
+    const b = catalog.buildings.find((x) => x.id === id);
+    setBuildingId(id);
+    if (!isValidRoom(b, room, catalog.rooms)) setRoom(defaultRoom(b));
+  };
 
   const saveLocation = async () => {
     const e = {};
@@ -112,18 +120,11 @@ export default function ProfileScreen({ navigation }) {
       {adding ? (
         <Card style={{ marginBottom: spacing.md }}>
           <FormInput label="Name" icon="bookmark-outline" placeholder="e.g. My Lab" value={label} onChangeText={setLabel} error={errors.label} />
-          <Text style={styles.small}>Building</Text>
+          <CampusMap value={buildingId} onChange={chooseBuilding} />
+          <Text style={[styles.small, { marginTop: spacing.sm }]}>Building</Text>
           <View style={styles.chips}>
             {catalog.buildings.map((b) => (
-              <Chip
-                key={b.id}
-                label={b.name}
-                selected={buildingId === b.id}
-                onPress={() => {
-                  setBuildingId(b.id);
-                  if (!isValidRoom(b, room, catalog.rooms)) setRoom(defaultRoom(b)); // Green Field: no room to choose
-                }}
-              />
+              <Chip key={b.id} label={b.name} selected={buildingId === b.id} onPress={() => chooseBuilding(b.id)} />
             ))}
           </View>
           {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}

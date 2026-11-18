@@ -143,7 +143,7 @@ export function CatalogProvider({ children }) {
       setCatalog({
         stores: stores.map(toStore),
         products: products.map(toProduct),
-        buildings,
+        buildings: [...buildings].sort((a, b) => (a.has_rooms === b.has_rooms ? a.id.localeCompare(b.id) : a.has_rooms ? -1 : 1)),
         deliverySlots: slots.map((s) => ({ id: s.id, start: s.start_time, end: s.end_time })),
         couriers: couriers.map((c) => c.name),
         faculties: setting('faculties', []),

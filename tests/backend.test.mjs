@@ -165,9 +165,12 @@ await test('a signed-out visitor can read stores, products and settings', async 
   for (const k of ['printPrices', 'faculties', 'heroImage']) assert(keys.includes(k), `missing setting ${k}`);
 });
 await test('buildings and delivery slots are available', async () => {
-  // 6 buildings (A–F) + the Green Field
-  const places = await ok(guest.from('buildings').select('id'));
-  assert(['A', 'B', 'C', 'D', 'E', 'F', 'G'].every((id) => places.some((p) => p.id === id)), `buildings: ${places.map((p) => p.id)}`);
+  // the 6 campus buildings on the map (A, B, C, D, G, H) + the Green Field; E and F were removed
+  const places = await ok(guest.from('buildings').select('id, description').order('id'));
+  assert(places.map((p) => p.id).join() === 'A,B,C,D,G,GF,H', `buildings: ${places.map((p) => p.id)}`);
+  const desc = Object.fromEntries(places.map((p) => [p.id, p.description]));
+  assert(desc.A === 'Admission building' && desc.B === 'Nursing building' && desc.C === 'Engineering building' && desc.D === 'Engineering building', JSON.stringify(desc));
+  assert(desc.G === 'Business building' && desc.H === 'Sports Science building', JSON.stringify(desc));
   assert((await ok(guest.from('delivery_slots').select('*'))).length === 6, 'slots');
 });
 await test('a signed-out visitor cannot see accounts, orders, wallets or carts', async () => {
@@ -698,7 +701,7 @@ await test('unlinking removes the account and its history', async () => {
 
 section('12c. Green Field (delivery place without rooms)');
 await test('the Green Field is a delivery place without rooms', async () => {
-  const g = await ok(guest.from('buildings').select('*').eq('id', 'G').single());
+  const g = await ok(guest.from('buildings').select('*').eq('id', 'GF').single());
   assert(g.name === 'Green Field' && g.has_rooms === false, JSON.stringify(g));
 });
 const toField = (room) =>
@@ -708,9 +711,17 @@ await test('an order to the Green Field is accepted', async () => {
   assert(o.building === 'Green Field' && o.room === 'Green Field', `${o.building} / ${o.room}`);
   await ok(a.rpc('cancel_order', { p_order_id: o.id }));
 });
-await test('the Green Field has no numbered rooms', () => refused(toField('G1.1'), 'Choose a room'));
+await test('the Green Field has no numbered rooms', () => refused(toField('GF1.1'), 'Choose a room'));
+await test('the new buildings G and H have rooms; removed buildings are refused', async () => {
+  for (const [building, room] of [['Building G', 'G2.4'], ['Building H', 'H3.7']]) {
+    const o = await ok(a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: building, p_room: room, p_slot: '15:45–16:00', p_payment: 'cash' }));
+    await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+  }
+  await refused(a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: 'Building E', p_room: 'E1.1', p_slot: '15:45–16:00', p_payment: 'cash' }), 'Choose a room');
+  await refused(a.from('saved_locations').insert({ user_id: userA.id, label: 'Old', building_id: 'F', room: 'F1.1' }), 'Choose a room');
+});
 await test('a saved location on the Green Field', async () => {
-  const loc = await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'Field', building_id: 'G', room: 'Green Field' }).select().single());
+  const loc = await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'Field', building_id: 'GF', room: 'Green Field' }).select().single());
   await ok(a.from('saved_locations').delete().eq('id', loc.id));
 });
 

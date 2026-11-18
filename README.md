@@ -106,7 +106,7 @@ The connection settings are in `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBL
 | `orders` | Orders with their items, totals, delivery place and time, status and the time of each status, store team, customer contact, and the courier who accepted it |
 | `staff_assignments` | Which accounts are a store team (`kind = 'store'`, `team`) or a courier (`kind = 'courier'`). `stores.team` groups stores under one team (Coffee Corner → `cafeteria`) |
 | `wallet_transactions` | Top-ups, payments and refunds |
-| `saved_locations` | Each user's saved classrooms (building + room, e.g. D / D1.1, or G / Green Field) |
+| `saved_locations` | Each user's saved classrooms (building + room, e.g. D / D1.1, or GF / Green Field) |
 | `whish_accounts`, `whish_transactions` | Dummy Whish Money account of a student (phone, name, demo balance) and its history. Read-only for the student: the balance only changes through the server functions. |
 
 ### Security rules (Row Level Security)
@@ -135,9 +135,11 @@ Called from the app with `supabase.rpc(...)`. Each one runs as a single transact
 | `admin_revenue_day`, `admin_revenue_month` | Admin only: revenue of a campus day / month, per service (Cafeteria, Printing, Other), computed in SQL. Only **Delivered** orders count; revenue = what the student paid (items + delivery fee) |
 | `is_store_open`, `campus_day` | The opening rule and the campus date (Asia/Beirut), used by the order check and the revenue report |
 
-The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql`, the storage of files to print in `supabase/migrations/20261119_print_files.sql`, the room list in `supabase/migrations/20261120_rooms.sql`, and the dummy Whish Money accounts and the Green Field in `supabase/migrations/20261121_whish_and_green_field.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
+The SQL of each change is recorded in the Supabase dashboard under **Database → Migrations**. The order dispatch workflow is in `supabase/migrations/20261116_order_dispatch.sql`, the revenue report and open modes in `supabase/migrations/20261117_revenue_and_open_mode.sql`, the store-reject refund fix in `supabase/migrations/20261118_fix_store_reject_refund.sql`, the storage of files to print in `supabase/migrations/20261119_print_files.sql`, the room list in `supabase/migrations/20261120_rooms.sql`, the dummy Whish Money accounts and the Green Field in `supabase/migrations/20261121_whish_and_green_field.sql`, and the real campus buildings (A Admission, B Nursing, C and D Engineering, G Business, H Sports Science; E and F removed; Green Field id `GF`) in `supabase/migrations/20261122_campus_buildings.sql` (run each once in **SQL Editor**; all are already applied to the shared database).
 
 **Revenue, not profit:** products have no cost price, so the report shows revenue only. To add profit later: a `cost_price` column on `products`, and `place_order` saving each item's cost in the order (so past profit does not change when a cost changes).
+
+**Campus map:** `src/components/CampusMap.js` shows `assets/campus-map.webp` with a tap area over each building (positions in % of the image, so it works at any screen size). Tapping a building selects it, at checkout and when saving a location. Building K is on the map but is not a delivery place.
 
 **Rooms:** every building has the same rooms (1.1, 1.4–1.7, 2.1, 2.4–2.7, 3.1, 3.4–3.7), stored in the `settings` table under the key `rooms`. A room is written with its building letter (D1.1). The app shows them as a picker (`src/components/RoomPicker.js`), and the server (`is_valid_room`) refuses an order or a saved location whose room does not belong to its building.
 

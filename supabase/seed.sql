@@ -50,12 +50,12 @@ begin
   on conflict (id) do update set store_id = excluded.store_id, category = excluded.category, name = excluded.name, emoji = excluded.emoji, image = excluded.image, price = excluded.price, stock = excluded.stock, description = excluded.description, options = excluded.options;
 
   insert into public.buildings (id, name, description) values
-    ('A', 'Building A', 'Administration & Main Hall'),
-    ('B', 'Building B', 'Engineering'),
-    ('C', 'Building C', 'Business & Economics'),
-    ('D', 'Building D', 'Library'),
-    ('E', 'Building E', 'Health Sciences'),
-    ('F', 'Building F', 'Arts & Music')
+    ('A', 'Building A', 'Admission building'),
+    ('B', 'Building B', 'Nursing building'),
+    ('C', 'Building C', 'Engineering building'),
+    ('D', 'Building D', 'Engineering building'),
+    ('G', 'Building G', 'Business building'),
+    ('H', 'Building H', 'Sports Science building')
   on conflict (id) do update set name = excluded.name, description = excluded.description;
 
   insert into public.delivery_slots (id, start_time, end_time) values

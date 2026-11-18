@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { cartStockProblems, useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, Row } from '../components/UI';
+import CampusMap from '../components/CampusMap';
 import RoomPicker, { defaultRoom, hasRooms, isValidRoom } from '../components/RoomPicker';
 import { getSlotState, isStoreOpen, slotLabel } from '../utils/time';
 import { deliveryFeeFor, MIN_ORDER, money, PAYMENT_LABELS, placeLabel } from '../utils/helpers';
@@ -121,7 +122,9 @@ export default function CheckoutScreen({ navigation }) {
             </View>
           </>
         ) : null}
-        <Text style={styles.small}>Building</Text>
+        {/* tap a building on the campus map (or use the list below) */}
+        <CampusMap value={buildingId} onChange={chooseBuilding} />
+        <Text style={[styles.small, { marginTop: spacing.sm }]}>Building</Text>
         {/* Grid of tiles: 48% wide each, wrapping onto several rows */}
         <View style={styles.grid}>
           {catalog.buildings.map((b) => {
