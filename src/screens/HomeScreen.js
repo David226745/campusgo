@@ -10,7 +10,7 @@ import { money } from '../utils/helpers';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-const CATEGORY_ICONS = { All: 'apps', Food: 'restaurant', Drinks: 'cafe', Stationery: 'book', Printing: 'print' };
+const CATEGORY_ICONS = { All: 'apps', Food: 'restaurant', Drinks: 'cafe', Stationery: 'book' };
 
 export default function HomeScreen({ navigation }) {
   const { colors } = useTheme();
@@ -28,16 +28,19 @@ export default function HomeScreen({ navigation }) {
     return () => clearInterval(timer);
   }, []);
 
+  // Printing Office lives in the Print tab only — cleaner Home (food / drinks / stationery)
+  const homeStores = useMemo(() => catalog.stores.filter((s) => s.id !== 'printing'), [catalog.stores]);
+
   const stores = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return catalog.stores.filter(
+    return homeStores.filter(
       (s) =>
         (category === 'All' || s.category === category) &&
         (!q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q))
     );
-  }, [query, category, catalog.stores]);
+  }, [query, category, homeStores]);
 
-  const categories = ['All', ...new Set(catalog.stores.map((s) => s.category))];
+  const categories = ['All', ...new Set(homeStores.map((s) => s.category))];
   const nextSlot = nextAvailableSlot(catalog.deliverySlots, now);
   const firstName = user?.fullName.split(' ')[0];
 

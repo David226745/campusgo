@@ -56,8 +56,8 @@ export default function OrderTicket({ order, actions = [], note }) {
                 {i.name}
                 {i.details ? <Text style={styles.muted}> · {i.details}</Text> : null}
               </Text>
-              {/* printing job: the student's file */}
-              <OpenFileButton path={i.filePath} label="Open file to print" />
+              {/* real upload (optional): open the student's file to print it */}
+              {i.filePath ? <OpenFileButton path={i.filePath} label="Open file to print" /> : null}
             </View>
           ))}
         </View>
