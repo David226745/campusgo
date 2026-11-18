@@ -1,3 +1,4 @@
+import { notify } from '../lib/notify';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Vibration } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
@@ -56,7 +57,14 @@ export function OrderBoardProvider({ children }) {
       return true;
     });
     const waiting = list.filter((o) => needsAction(o, role)).map((o) => o.id);
-    if (rung.current && waiting.some((id) => !rung.current.has(id))) ring();
+    const fresh = rung.current ? waiting.filter((id) => !rung.current.has(id)) : [];
+    if (fresh.length) {
+      ring();
+      notify(
+        role === 'courier' ? 'Order ready for pickup' : 'New order',
+        fresh.length > 1 ? `${fresh.length} orders are waiting` : `Order #${fresh[0]} is waiting`
+      );
+    }
     rung.current = new Set([...(rung.current || []), ...waiting]);
     setBoard({ key: boardKey, orders: list });
     setError(null);

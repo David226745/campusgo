@@ -79,6 +79,9 @@ export default function LoginScreen({ navigation }) {
           onSubmitEditing={onSubmit}
           error={errors.password}
         />
+        <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} style={styles.forgot} accessibilityRole="link" hitSlop={6}>
+          <Text style={styles.forgotText}>Forgot password?</Text>
+        </TouchableOpacity>
         {errors.form ? (
           <Text style={styles.formError} accessibilityRole="alert">
             {errors.form}
@@ -141,6 +144,8 @@ const makeStyles = (colors) =>
     link: { marginTop: spacing.lg, alignItems: 'center' },
     linkText: { color: colors.muted, fontSize: 14 },
     linkStrong: { color: colors.primary, fontWeight: '800' },
+    forgot: { alignSelf: 'flex-end', marginTop: -4, marginBottom: spacing.md },
+    forgotText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
     demoBox: { alignItems: 'center', padding: spacing.xl },
     demo: { color: colors.muted, fontSize: 12, marginTop: 2 },
 

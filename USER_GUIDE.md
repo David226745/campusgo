@@ -29,6 +29,10 @@ CampusGo lets students and staff of Université Antonine order from the campus c
 | **Admin demo account** | `admin@ua.edu.lb` / `admin1234` (opens the admin panel, see section 11) |
 | **Create an account** | Tap **Create an account** and fill in your full name, email, 8-digit student/staff ID, faculty, phone number and password. |
 
+**Forgot your password?** Tap **Forgot password?** under the password field. Enter your university email, your student/staff ID and the phone number of your account, then your new password.
+- Students: the new password works right away.
+- Store teams and couriers: the request is sent to the admin. The new password works once the admin approves it.
+
 Every time the app is opened (or restarted), it asks you to sign in again. While your account loads, a grey outline of the app (a skeleton screen) is shown for a moment.
 
 Rules checked by the form:
@@ -210,6 +214,10 @@ Sign in with an admin account (demo: `admin@ua.edu.lb` / `admin1234`). Admins ge
 - **Daily:** pick a day with the ‹ › arrows (today by default) to see the revenue, the number of orders, the delivery fees, the average order, and the split by service (Cafeteria, Printing, Other).
 - **Monthly:** pick a month to see the same totals and a day-by-day list. Tap a day to open it in the daily view.
 - Only **delivered** orders count. Revenue is what students paid, delivery fees included. Days follow campus time.
+
+**Password resets** (Settings tab → **Password resets**; the Settings tab shows a red number when requests are waiting, and a notification appears)
+- **Waiting for approval:** requests from store teams and couriers, with the requested password. Tap **Approve** (the password is changed) or **Reject**.
+- **History:** every password reset: who, account type, when, approved / rejected / changed by the student, and the new password.
 
 **Settings tab**
 - An overview of how many stores, products, accounts and couriers there are.

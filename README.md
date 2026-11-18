@@ -147,9 +147,29 @@ The SQL of each change is recorded in the Supabase dashboard under **Database �
 
 Store teams see only their stores' orders; couriers see only ready orders that nobody took yet, plus their own deliveries. Notification sounds (`assets/sounds/new-order.wav`, played with `expo-audio`) ring while the app is open.
 
-### Everything is in Supabase
+**Notifications** (`src/lib/notify.js`, `expo-notifications`): the phone shows a notification when the status of the student's order changes, when a store team gets a new order or a courier gets a ready order, and when the admin receives a password request. These are local notifications: they show while the app is open or in the background, not once the app is fully closed (that would need server push notifications and a development build). On the web, the browser's notifications are used (after the user allows them).
 
-There are no local JSON files or local databases: accounts, catalog, faculties, cart, orders, wallet, saved locations and the dark-mode choice are all stored in Supabase. Nothing is kept on the phone, not even the sign-in: every time the app starts it opens on **Login / Sign up** (the session lives in memory only, `persistSession: false` in `src/lib/supabase.js`). Right after signing in, a skeleton of the app is shown while the account's data downloads. The app has no offline copy: without internet it shows "Cannot load the stores" with a **Try again** button.
+**Forgot password** (`supabase/migrations/20261124_password_reset.sql`): the account is identified by its e-mail + student/staff ID + phone. Students set a new password right away; store teams and couriers send a request that an admin approves or rejects (Admin → Settings → Password resets, with a badge on the Settings tab). Every reset is logged in `password_resets` (admins only), including the new password in plain text, as asked for the demo; never do that with real users.
+
+### JSON dummy data + Supabase
+
+The demo catalog (stores, products, buildings, delivery slots, rooms, faculties, printing prices) is in **`src/data/campus.json`**, the project's mock data file. The app shows it as soon as it starts, then replaces it with the live data from Supabase (stock, stores and products added by the admin). If Supabase cannot be reached, the catalog from the JSON file stays on screen.
+
+New data always goes to Supabase: accounts, carts, orders, wallets, Whish accounts, saved locations, and stores or products created by the admin.
+
+```bash
+npm run data:export
+```
+saves the current Supabase catalog into `src/data/campus.json`.
+
+```bash
+npm run data:upload
+```
+sends `src/data/campus.json` to Supabase (signs in as the demo admin, server function `admin_import_catalog`): stores and products that are missing are added (existing ones, with their live stock, are kept); buildings, delivery slots and settings are updated from the file.
+
+### Everything else is in Supabase
+
+Accounts, cart, orders, wallet, saved locations and the dark-mode choice are all stored in Supabase. Nothing is kept on the phone, not even the sign-in: every time the app starts it opens on **Login / Sign up** (the session lives in memory only, `persistSession: false` in `src/lib/supabase.js`). Right after signing in, a skeleton of the app is shown while the account's data downloads. The app has no offline copy: without internet it shows "Cannot load the stores" with a **Try again** button.
 
 **Live updates:** when stock, stores, couriers or an order change, Supabase tells every open app right away (Realtime), and the catalog is also reloaded every 30 seconds.
 

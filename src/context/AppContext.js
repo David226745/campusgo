@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { check, errorMessage, supabase } from '../lib/supabase';
 import { deletePrintFiles } from '../lib/printFiles';
+import { notify, setupNotifications } from '../lib/notify';
+import { statusLabel } from '../utils/orderStatus';
 import { useAuth } from './AuthContext';
 import { stockOf, useCatalog } from './CatalogContext';
 
@@ -53,11 +55,23 @@ export function AppProvider({ children }) {
   const [loadedFor, setLoadedFor] = useState(null); // id of the user whose data is loaded
   const loaded = !!user && loadedFor === user.id;
   const cartFromServer = useRef(false); // true while the cart is being set from Supabase (no need to save it back)
+  const lastStatus = useRef(null); // order id -> status, to notify when the store or the courier changes it
 
   // ---------- loading ----------
   const loadOrders = useCallback(async () => {
     const rows = check(await supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }));
-    setOrders(rows.map(toOrder));
+    const list = rows.map(toOrder);
+    // Notification when the status of an order changes (not on the first load)
+    if (lastStatus.current) {
+      list.forEach((o) => {
+        const before = lastStatus.current[o.id];
+        if (before && before !== o.status) {
+          notify(`${o.storeName}: ${statusLabel(o.status)}`, o.status === 'Delivered' ? 'Enjoy! You can rate your order.' : `Order #${o.id}`);
+        }
+      });
+    }
+    lastStatus.current = Object.fromEntries(list.map((o) => [o.id, o.status]));
+    setOrders(list);
   }, [user?.id]);
 
   const loadWallet = useCallback(async () => {
@@ -92,6 +106,7 @@ export function AppProvider({ children }) {
   }, [user?.id]);
 
   useEffect(() => {
+    lastStatus.current = null;
     if (!user) {
       setOrders([]);
       setWallet({ balance: 0, transactions: [] });
@@ -105,6 +120,7 @@ export function AppProvider({ children }) {
     (async () => {
       try {
         await Promise.all([loadCart(), loadOrders(), loadWallet(), loadLocations(), loadWhish()]);
+        setupNotifications(); // asks for permission once
       } catch (e) {
         console.warn('Could not load your data:', errorMessage(e));
       } finally {

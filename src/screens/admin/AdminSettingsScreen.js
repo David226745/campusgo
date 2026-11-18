@@ -9,15 +9,17 @@ import { useStyles, useTheme } from '../../context/ThemeContext';
 import { AppButton, SectionTitle } from '../../components/UI';
 import { useDialog } from '../../context/DialogContext';
 import DbStatus from '../../components/DbStatus';
+import { usePasswordResets } from '../../context/PasswordResetsContext';
 import { radius, shadow, spacing } from '../../theme';
 
-export default function AdminSettingsScreen() {
+export default function AdminSettingsScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { user, users, logout } = useAuth();
   const { stores, products, resetCatalog } = useCatalog();
   const { ring } = useOrderBoard();
+  const { pendingCount } = usePasswordResets();
 
   const stats = [
     { icon: 'storefront', label: 'Stores', value: stores.length, tint: colors.text },
@@ -65,6 +67,19 @@ export default function AdminSettingsScreen() {
         ))}
       </View>
 
+
+      <SectionTitle>Password resets</SectionTitle>
+      <Text style={styles.hint}>
+        {pendingCount
+          ? `${pendingCount} request${pendingCount > 1 ? 's' : ''} from store teams or couriers waiting for your approval.`
+          : 'Requests from store teams and couriers, and the history of every password reset.'}
+      </Text>
+      <AppButton
+        title={pendingCount ? `Review requests (${pendingCount})` : 'Password resets'}
+        variant={pendingCount ? 'primary' : 'outline'}
+        icon="key-outline"
+        onPress={() => navigation.navigate('AdminPasswordResets')}
+      />
 
       <SectionTitle>Notifications</SectionTitle>
       <Text style={styles.hint}>A sound plays on the Orders tab whenever any store receives a new order.</Text>

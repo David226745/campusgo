@@ -20,6 +20,7 @@ import CartButton from './src/components/CartButton';
 
 import LoginScreen from './src/screens/auth/LoginScreen';
 import SignUpScreen from './src/screens/auth/SignUpScreen';
+import ForgotPasswordScreen from './src/screens/auth/ForgotPasswordScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import StoreMenuScreen from './src/screens/StoreMenuScreen';
 import ProductDetailsScreen from './src/screens/ProductDetailsScreen';
@@ -40,6 +41,8 @@ import AdminProductFormScreen from './src/screens/admin/AdminProductFormScreen';
 import AdminStaffScreen from './src/screens/admin/AdminStaffScreen';
 import AdminUserFormScreen from './src/screens/admin/AdminUserFormScreen';
 import AdminSettingsScreen from './src/screens/admin/AdminSettingsScreen';
+import AdminPasswordResetsScreen from './src/screens/admin/AdminPasswordResetsScreen';
+import { PasswordResetsProvider, usePasswordResets } from './src/context/PasswordResetsContext';
 import AdminOrdersScreen from './src/screens/admin/AdminOrdersScreen';
 import AdminRevenueScreen from './src/screens/admin/AdminRevenueScreen';
 import StoreOrdersScreen from './src/screens/staff/StoreOrdersScreen';
@@ -203,6 +206,7 @@ function AdminSettingsStackScreen() {
   return (
     <AdminSettingsStack.Navigator screenOptions={options}>
       <AdminSettingsStack.Screen name="AdminSettings" component={AdminSettingsScreen} options={{ title: 'Admin' }} />
+      <AdminSettingsStack.Screen name="AdminPasswordResets" component={AdminPasswordResetsScreen} options={{ title: 'Password resets' }} />
     </AdminSettingsStack.Navigator>
   );
 }
@@ -240,13 +244,23 @@ const ADMIN_TAB_ICONS = { OrdersAdminTab: 'receipt', RevenueAdminTab: 'bar-chart
 function AdminTabs() {
   const tabOptions = useTabOptions(ADMIN_TAB_ICONS);
   const badge = useWaitingBadge();
+  const { colors } = useTheme();
+  const { pendingCount } = usePasswordResets(); // password requests waiting for the admin
   return (
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen name="OrdersAdminTab" component={AdminOrdersStackScreen} options={{ title: 'Orders', ...badge }} />
       <Tab.Screen name="RevenueAdminTab" component={AdminRevenueStackScreen} options={{ title: 'Revenue' }} />
       <Tab.Screen name="StoresAdminTab" component={AdminStoresStackScreen} options={{ title: 'Stores' }} />
       <Tab.Screen name="StaffAdminTab" component={AdminStaffStackScreen} options={{ title: 'Staff' }} />
-      <Tab.Screen name="SettingsAdminTab" component={AdminSettingsStackScreen} options={{ title: 'Settings' }} />
+      <Tab.Screen
+        name="SettingsAdminTab"
+        component={AdminSettingsStackScreen}
+        options={{
+          title: 'Settings',
+          tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.danger, color: '#FFFFFF' },
+        }}
+      />
     </Tab.Navigator>
   );
 }
@@ -335,6 +349,7 @@ function RootNavigator() {
         <>
           <RootStack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
           <RootStack.Screen name="SignUp" component={SignUpScreen} options={{ title: 'Create account' }} />
+          <RootStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: 'Forgot password' }} />
         </>
       ) : role === 'admin' ? (
         <RootStack.Screen name="Admin" component={AdminTabs} options={{ headerShown: false }} />
@@ -375,7 +390,9 @@ export default function App() {
           <CatalogProvider>
             <AppProvider>
               <OrderBoardProvider>
+                <PasswordResetsProvider>
                 <ThemedApp />
+                </PasswordResetsProvider>
               </OrderBoardProvider>
             </AppProvider>
           </CatalogProvider>
