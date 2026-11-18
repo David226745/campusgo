@@ -1,3 +1,4 @@
+import PasswordRequestStatus from '../../components/PasswordRequestStatus';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import KeyboardScroll from '../../components/KeyboardScroll';
@@ -53,6 +54,7 @@ export default function SignUpScreen() {
   return (
     <KeyboardScroll style={styles.screen} contentContainerStyle={styles.container}>
       <Text style={styles.intro}>Join CampusGo with your Université Antonine details.</Text>
+      <PasswordRequestStatus />
 
       <Card>
         <Text style={styles.group}>About you</Text>

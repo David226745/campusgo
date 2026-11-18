@@ -1,9 +1,11 @@
+import { notify } from '../lib/notify';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Vibration } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { check, errorMessage, supabase } from '../lib/supabase';
 import { roleOf, useAuth } from './AuthContext';
 import { toOrder } from './AppContext';
+import { useCatalog } from './CatalogContext';
 
 const BOARD_ROLES = ['admin', 'store', 'courier'];
 const POLL_MS = 15000; // full reload, in case a live update was missed
@@ -34,6 +36,15 @@ export function OrderBoardProvider({ children }) {
   const [board, setBoard] = useState({ key: null, orders: [] });
   const [error, setError] = useState(null);
   const rung = useRef(null); // ids that already rang (null before the first load: no sound for old orders)
+  // Courier's delivery area: names of the buildings they deliver to (empty = all buildings).
+  // Kept in a ref so changing it does not reload the board.
+  const { buildings } = useCatalog();
+  const zones = user?.duty?.zones;
+  const myZoneNames = useMemo(() => (zones || []).map((id) => buildings.find((b) => b.id === id)?.name).filter(Boolean), [zones, buildings]);
+  const zoneNames = useRef([]);
+  useEffect(() => {
+    zoneNames.current = myZoneNames;
+  }, [myZoneNames]);
   const orders = useMemo(() => (board.key === boardKey ? board.orders : []), [board, boardKey]);
   const loading = !!boardKey && board.key !== boardKey;
 
@@ -56,7 +67,18 @@ export function OrderBoardProvider({ children }) {
       return true;
     });
     const waiting = list.filter((o) => needsAction(o, role)).map((o) => o.id);
-    if (rung.current && waiting.some((id) => !rung.current.has(id))) ring();
+    // only orders in the courier's delivery area ring and notify
+    const inMyArea = (o) => role !== 'courier' || !zoneNames.current.length || zoneNames.current.includes(o.building);
+    const fresh = rung.current ? waiting.filter((id) => !rung.current.has(id) && inMyArea(list.find((o) => o.id === id))) : [];
+    if (fresh.length) {
+      ring();
+      notify(
+        role === 'courier' ? 'Order ready for pickup' : 'New order',
+        fresh.length > 1
+          ? `${fresh.length} orders are waiting`
+          : `Order #${fresh[0]} · ${list.find((o) => o.id === fresh[0])?.building || ''}`
+      );
+    }
     rung.current = new Set([...(rung.current || []), ...waiting]);
     setBoard({ key: boardKey, orders: list });
     setError(null);

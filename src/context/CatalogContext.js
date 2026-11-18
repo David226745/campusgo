@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { check, errorMessage, supabase } from '../lib/supabase';
 import { makeId } from '../utils/helpers';
 import { useAuth } from './AuthContext';
+import campusData from '../data/campus.json';
 
 // The campus catalog (stores, products, buildings, slots, couriers, printing prices)
 // comes from the Supabase database. Everyone can read it; only admins can change it.
@@ -120,11 +121,40 @@ const empty = () => ({
   printPrices: { bw: 0, color: 0, binding: { none: 0, staple: 0, spiral: 0 }, maxPages: 0 },
 });
 
+// Database rows (or the same rows from the JSON file) -> catalog used by the screens
+function toCatalog({ stores, products, buildings, slots, couriers = [], settings }) {
+  const setting = (key, otherwise) => settings[key] ?? otherwise;
+  return {
+    stores: [...stores].sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100) || a.name.localeCompare(b.name)).map(toStore),
+    products: products.map(toProduct),
+    // places without rooms (Green Field) after the buildings
+    buildings: [...buildings].sort((a, b) => (a.has_rooms === b.has_rooms ? a.id.localeCompare(b.id) : a.has_rooms ? -1 : 1)),
+    deliverySlots: slots.map((s) => ({ id: s.id, start: s.start_time, end: s.end_time })),
+    couriers,
+    faculties: setting('faculties', []),
+    heroImage: setting('heroImage', ''),
+    rooms: setting('rooms', []),
+    printPrices: setting('printPrices', empty().printPrices),
+  };
+}
+
+// Dummy data from src/data/campus.json: shown as soon as the app starts (and when
+// Supabase cannot be reached). The live data from Supabase then replaces it.
+// Update the file with "npm run data:export", send it to Supabase with "npm run data:upload".
+const fromJson = () =>
+  toCatalog({
+    stores: campusData.stores,
+    products: campusData.products,
+    buildings: campusData.buildings,
+    slots: campusData.delivery_slots,
+    settings: campusData.settings,
+  });
+
 const CatalogContext = createContext(null);
 
 export function CatalogProvider({ children }) {
   const { user } = useAuth();
-  const [catalog, setCatalog] = useState(empty());
+  const [catalog, setCatalog] = useState(fromJson);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(null); // set when Supabase cannot be reached
 
@@ -139,18 +169,16 @@ export function CatalogProvider({ children }) {
         supabase.from('couriers').select('name').order('name'), // empty before signing in
         supabase.from('settings').select('*'),
       ]).then((results) => results.map(check));
-      const setting = (key, otherwise) => settings.find((s) => s.key === key)?.value ?? otherwise;
-      setCatalog({
-        stores: stores.map(toStore),
-        products: products.map(toProduct),
-        buildings: [...buildings].sort((a, b) => (a.has_rooms === b.has_rooms ? a.id.localeCompare(b.id) : a.has_rooms ? -1 : 1)),
-        deliverySlots: slots.map((s) => ({ id: s.id, start: s.start_time, end: s.end_time })),
-        couriers: couriers.map((c) => c.name),
-        faculties: setting('faculties', []),
-        heroImage: setting('heroImage', ''),
-        rooms: setting('rooms', []),
-        printPrices: setting('printPrices', empty().printPrices),
-      });
+      setCatalog(
+        toCatalog({
+          stores,
+          products,
+          buildings,
+          slots,
+          couriers: couriers.map((c) => c.name),
+          settings: Object.fromEntries(settings.map((s) => [s.key, s.value])),
+        })
+      );
       setLoadError(null);
     } catch (e) {
       setLoadError(errorMessage(e));

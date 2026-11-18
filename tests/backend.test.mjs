@@ -797,6 +797,84 @@ await test('admin deletes an account (and it can no longer sign in)', async () =
   createdUsers.splice(createdUsers.indexOf(C.email), 1);
 });
 
+section('16b. Forgot password');
+// student A as stored now (an earlier test changed the phone number)
+const nowA = await ok(admin.from('profiles').select('phone').eq('id', userA.id).single());
+A.phone = nowA.phone;
+const forgot = (who, password, over = {}) =>
+  guest.rpc('forgot_password', { p_email: who.email, p_student_id: who.studentId, p_phone: who.phone, p_new_password: password, ...over });
+await test('refuses when the email, ID and phone do not match', () => refused(forgot(A, `pass${run}2`, { p_phone: '79999999' }), 'do not match'));
+await test('refuses a weak new password', () => refused(forgot(A, 'short1'), 'at least 8'));
+await test('a student resets their password right away (signed out)', async () => {
+  const pw = `forgot${run}2`;
+  assert((await ok(forgot(A, pw))) === 'done', 'not done');
+  await signIn(client(), A.email, pw);
+  A.password = pw;
+});
+await test('the reset log is visible to the admin only, with the new password', async () => {
+  const rows = await ok(admin.from('password_resets').select('*').eq('email', A.email));
+  assert(rows.length === 1 && rows[0].status === 'done' && rows[0].new_password === A.password && rows[0].account_type === 'Student', JSON.stringify(rows));
+  assert((await ok(b.from('password_resets').select('*'))).length === 0, 'student sees the log');
+  assert((await ok(guest.from('password_resets').select('*'))).length === 0, 'visitor sees the log');
+});
+const courierX = await staffAccount(client(), 7, 'courier', null);
+let requestId;
+await test('a courier only sends a request: the old password still works', async () => {
+  const pw = `newcourier${run}3`;
+  const res = await ok(forgot(courierX, pw));
+  assert(/^pending:\d+$/.test(res), `not pending: ${res}`);
+  courierX.requestId = Number(res.split(':')[1]);
+  assert((await ok(guest.rpc('password_request_result', { p_id: courierX.requestId, p_email: courierX.email }))) === 'pending', 'result not pending');
+  assert((await ok(guest.rpc('password_request_result', { p_id: courierX.requestId, p_email: 'someone@ua.edu.lb' }))) === null, 'result visible with another email');
+  await signIn(client(), courierX.email, courierX.password);
+  const { error } = await client().auth.signInWithPassword({ email: courierX.email, password: pw });
+  assert(error, 'new password works before approval');
+  requestId = (await ok(admin.from('password_resets').select('id, status').eq('email', courierX.email).single())).id;
+});
+await test('only an admin can approve a request', () => refused(a.rpc('admin_decide_password_reset', { p_id: requestId, p_approve: true }), 'Only an admin'));
+await test('the admin approves: the new password works and the log shows it', async () => {
+  const r = await ok(admin.rpc('admin_decide_password_reset', { p_id: requestId, p_approve: true }));
+  assert(r.status === 'done' && r.decided_at, JSON.stringify(r));
+  await signIn(client(), courierX.email, `newcourier${run}3`);
+  await refused(admin.rpc('admin_decide_password_reset', { p_id: requestId, p_approve: true }), 'already handled');
+  assert((await ok(guest.rpc('password_request_result', { p_id: courierX.requestId, p_email: courierX.email }))) === 'approved', 'not approved');
+});
+await test('the admin rejects a request: the password does not change', async () => {
+  await ok(forgot(courierX, `rejected${run}4`));
+  const id = (await ok(admin.from('password_resets').select('id').eq('email', courierX.email).eq('status', 'pending').single())).id;
+  await ok(admin.rpc('admin_decide_password_reset', { p_id: id, p_approve: false }));
+  await signIn(client(), courierX.email, `newcourier${run}3`);
+  assert((await ok(guest.rpc('password_request_result', { p_id: id, p_email: courierX.email }))) === 'rejected', 'not rejected');
+});
+
+section('16d. Courier delivery area');
+await test('a courier chooses the buildings they deliver to', async () => {
+  const c = client();
+  await signIn(c, courierX.email, `newcourier${run}3`);
+  assert(JSON.stringify(await ok(c.rpc('set_my_delivery_zones', { p_zones: ['A', 'D'] }))) === '["A","D"]', 'zones not saved');
+  const row = await ok(c.from('staff_assignments').select('delivery_zones').eq('user_id', courierX.id).single());
+  assert(row.delivery_zones.join() === 'A,D', row.delivery_zones.join());
+  await refused(c.rpc('set_my_delivery_zones', { p_zones: ['Z'] }), 'Unknown building');
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: [] })); // back to every building
+});
+await test('a student or a store team cannot choose a delivery area', async () => {
+  await refused(a.rpc('set_my_delivery_zones', { p_zones: ['A'] }), 'Only a courier');
+  await refused(team.rpc('set_my_delivery_zones', { p_zones: ['A'] }), 'Only a courier');
+});
+await test('admin passwords cannot be reset this way', async () => {
+  const me = await ok(admin.from('profiles').select('email, student_id, phone').eq('email', ADMIN.email).single());
+  await refused(forgot({ email: me.email, studentId: me.student_id, phone: me.phone }, `hack${run}5`), 'another admin');
+});
+
+section('16c. JSON catalog import (npm run data:upload)');
+await test('a student cannot import the catalog', () => refused(a.rpc('admin_import_catalog', { p_data: {} }), 'Only an admin'));
+await test('the admin imports: existing stores and products are kept as they are', async () => {
+  const before = await stockOf(guest, 'p17');
+  const r = await ok(admin.rpc('admin_import_catalog', { p_data: { products: [{ id: 'p17', store_id: 'coffee', category: 'X', name: 'Changed?', emoji: '', image: '', price: 99, stock: 0, description: '', options: [] }] } }));
+  assert(r.products_added === 0, JSON.stringify(r));
+  assert((await stockOf(guest, 'p17')) === before, 'stock changed by the import');
+});
+
 section('17. Admin: reset catalog');
 await test('reset restores the original quantities', async () => {
   await ok(admin.from('products').update({ stock: 0 }).eq('id', 'p17'));
