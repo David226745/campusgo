@@ -23,6 +23,8 @@ export const toOrder = (r) => ({
   total: Number(r.total),
   building: r.building,
   room: r.room,
+  locationNote: r.location_note || '', // "Other location": where the student is
+  locationPhoto: r.location_photo || null, // path of the photo of the place
   slot: r.slot,
   payment: r.payment,
   status: r.status,
@@ -211,7 +213,7 @@ export function AppProvider({ children }) {
   // ---------- Orders (server functions) ----------
   // Places the order on the server: checks and takes the stock, charges the wallet.
   // Returns { order } or { error }.
-  const placeOrder = async ({ store, building, room, slot, payment }) => {
+  const placeOrder = async ({ store, building, room, slot, payment, locationNote = null, locationPhoto = null }) => {
     const { data, error } = await supabase.rpc('place_order', {
       p_store_id: store.id,
       p_items: cart.items,
@@ -219,6 +221,8 @@ export function AppProvider({ children }) {
       p_room: room,
       p_slot: slot,
       p_payment: payment,
+      p_location_note: locationNote,
+      p_location_photo: locationPhoto,
     });
     if (error) {
       catalog.refresh(); // the stock may have changed

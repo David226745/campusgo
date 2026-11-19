@@ -167,7 +167,7 @@ await test('a signed-out visitor can read stores, products and settings', async 
 await test('buildings and delivery slots are available', async () => {
   // the 7 campus buildings on the map (A, B, C, D, G, H, K) + the Green Field; E and F were removed
   const places = await ok(guest.from('buildings').select('id, description').order('id'));
-  assert(places.map((p) => p.id).join() === 'A,B,C,D,G,GF,H,K', `buildings: ${places.map((p) => p.id)}`);
+  assert(places.map((p) => p.id).join() === 'A,B,C,D,G,GF,H,K,X', `buildings: ${places.map((p) => p.id)}`);
   const desc = Object.fromEntries(places.map((p) => [p.id, p.description]));
   assert(desc.A === 'Admission building' && desc.B === 'Nursing building' && desc.C === 'Engineering building' && desc.D === 'Engineering building', JSON.stringify(desc));
   assert(desc.G === 'Business building' && desc.H === 'Sports Science building' && desc.K === 'Main building', JSON.stringify(desc));
@@ -723,6 +723,44 @@ await test('the new buildings G and H have rooms; removed buildings are refused'
 await test('a saved location on the Green Field', async () => {
   const loc = await ok(a.from('saved_locations').insert({ user_id: userA.id, label: 'Field', building_id: 'GF', room: 'Green Field' }).select().single());
   await ok(a.from('saved_locations').delete().eq('id', loc.id));
+});
+
+section('12d. Other location (description + photo)');
+const toOther = (c, note, photo) =>
+  c.rpc('place_order', {
+    p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: 'Other location', p_room: 'Other location',
+    p_slot: '15:45–16:00', p_payment: 'cash', p_location_note: note, p_location_photo: photo,
+  });
+const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])], { type: 'image/jpeg' });
+let placePhoto;
+await test('"Other location" needs a description', async () => {
+  await refused(toOther(a, null, null), 'Describe where you are');
+  await refused(toOther(a, 'abc', null), 'Describe where you are');
+});
+await test('a student uploads a photo of the place into their own folder only', async () => {
+  placePhoto = `${userA.id}/${run}-place.jpg`;
+  await ok(a.storage.from('location-photos').upload(placePhoto, jpeg(), { contentType: 'image/jpeg' }));
+  await refused(b.storage.from('location-photos').upload(`${userA.id}/${run}-x.jpg`, jpeg(), { contentType: 'image/jpeg' }));
+  await refused(a.storage.from('location-photos').upload(`${userA.id}/${run}-x.pdf`, new Blob(['%PDF']), { contentType: 'application/pdf' }));
+});
+let otherOrder;
+await test('an order to "Other location" keeps the description and the photo', async () => {
+  otherOrder = await ok(toOther(a, '  Parking lot, next to the blue car  ', placePhoto));
+  assert(otherOrder.building === 'Other location' && otherOrder.location_note === 'Parking lot, next to the blue car', JSON.stringify(otherOrder));
+  assert(otherOrder.location_photo === placePhoto, 'photo path lost');
+});
+await test("an order cannot use another student's photo", () => refused(toOther(b, 'Near the cafeteria door', placePhoto), 'Invalid photo'));
+await test('the store team and the admin can open the photo; another student cannot', async () => {
+  await ok(team.storage.from('location-photos').createSignedUrl(placePhoto, 60));
+  await ok(admin.storage.from('location-photos').createSignedUrl(placePhoto, 60));
+  await refused(b.storage.from('location-photos').createSignedUrl(placePhoto, 60));
+});
+await test('a normal building does not need a description', async () => {
+  const o = await ok(order(a, TEST_STORE, [line(cheap, 3)], 'cash'));
+  assert(o.location_note === null && o.location_photo === null, 'unexpected note/photo');
+  await ok(a.rpc('cancel_order', { p_order_id: o.id }));
+  await ok(a.rpc('cancel_order', { p_order_id: otherOrder.id }));
+  await ok(a.storage.from('location-photos').remove([placePhoto]));
 });
 
 section('13. Saved locations');

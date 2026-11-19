@@ -123,7 +123,7 @@ export default function ProfileScreen({ navigation }) {
           <CampusMap value={buildingId} onChange={chooseBuilding} />
           <Text style={[styles.small, { marginTop: spacing.sm }]}>Building</Text>
           <View style={styles.chips}>
-            {catalog.buildings.map((b) => (
+            {catalog.buildings.filter((b) => !b.needs_description).map((b) => (
               <Chip key={b.id} label={b.name} selected={buildingId === b.id} onPress={() => chooseBuilding(b.id)} />
             ))}
           </View>

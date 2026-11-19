@@ -139,6 +139,8 @@ The SQL of each change is recorded in the Supabase dashboard under **Database �
 
 **Revenue, not profit:** products have no cost price, so the report shows revenue only. To add profit later: a `cost_price` column on `products`, and `place_order` saving each item's cost in the order (so past profit does not change when a cost changes).
 
+**Other location** (`supabase/migrations/20261127_other_location.sql`): for a place that is not in the list. The student writes a description (required, checked by the server) and can add a photo taken with the camera or picked from the gallery (`expo-image-picker`). The photo goes to the private bucket `location-photos` (the student's own folder); store teams, couriers and admins can open it from the order ticket ("View photo of the place"), other students cannot. Orders keep `location_note` and `location_photo`; `place_order` takes them as two optional parameters.
+
 **Campus map:** `src/components/CampusMap.js` shows `assets/campus-map.webp` with a tap area over each building (positions in % of the image, so it works at any screen size). Tapping a building selects it, at checkout and when saving a location.
 
 **Rooms:** every building has the same rooms (1.1, 1.4–1.7, 2.1, 2.4–2.7, 3.1, 3.4–3.7), stored in the `settings` table under the key `rooms`. A room is written with its building letter (D1.1). The app shows them as a picker (`src/components/RoomPicker.js`), and the server (`is_valid_room`) refuses an order or a saved location whose room does not belong to its building.

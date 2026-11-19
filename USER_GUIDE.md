@@ -119,6 +119,8 @@ Limits: pages and copies must be greater than 0, and an order can have at most *
    The room starts with the building letter: building D, room 1.1 is **D1.1**. If you have saved locations, tap one to fill both.
 
    You can also choose the **Green Field** (tap the sports field on the map): an outdoor place with no rooms, where the courier meets you on the field.
+
+   **Not in the list?** Choose **Other location**, describe where you are (e.g. "Parking lot near gate 2, next to the blue car"), and add a photo of the place if you want: **Take photo** opens the camera, **From gallery** picks an existing photo. The courier, the store and the admin see your description and can open the photo; you find them again on the order tracking screen.
 2. **Delivery time:** choose a class-break slot. A slot is greyed out if it has already passed or if the store doesn't have enough time to prepare the order.
 3. **Payment:** choose **Campus Wallet**, **Cash on delivery** or **Whish Money**. Wallet or Whish payment is refused if the balance is too low. If no Whish account is linked yet, tapping **Whish Money** opens the screen to link one. A cancelled or rejected order is refunded where it was paid from (wallet or Whish).
 4. Check the summary and tap **Place order**, then confirm.

@@ -6,8 +6,9 @@ import { useDialog } from '../context/DialogContext';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { radius } from '../theme';
 
-// Small pill that opens the uploaded file of a printing job (private link, valid 10 minutes)
-export default function OpenFileButton({ path, label = 'Open file' }) {
+// Small pill that opens an uploaded file with a private link (valid 10 minutes):
+// the file of a printing job, or (opener = openLocationPhoto) the photo of a delivery place
+export default function OpenFileButton({ path, label = 'Open file', icon = 'open-outline', opener = openPrintFile }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const showDialog = useDialog();
@@ -16,14 +17,14 @@ export default function OpenFileButton({ path, label = 'Open file' }) {
 
   const onPress = async () => {
     setOpening(true);
-    const err = await openPrintFile(path);
+    const err = await opener(path);
     setOpening(false);
     if (err) showDialog('Cannot open the file', err);
   };
 
   return (
     <TouchableOpacity onPress={onPress} disabled={opening} style={styles.pill} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={label}>
-      {opening ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="open-outline" size={14} color={colors.primary} />}
+      {opening ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name={icon} size={14} color={colors.primary} />}
       <Text style={styles.text}>{label}</Text>
     </TouchableOpacity>
   );

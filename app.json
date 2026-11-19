@@ -38,6 +38,13 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "CampusGo uses the camera to take a photo of the place where you want your order delivered.",
+          "photosPermission": "CampusGo uses your photos to show the courier where you want your order delivered."
+        }
       ]
     ]
   }
