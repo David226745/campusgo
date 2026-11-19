@@ -6,6 +6,7 @@ import { useDialog } from '../context/DialogContext';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { AppButton, Badge, statusTone } from './UI';
 import OpenFileButton from './OpenFileButton';
+import { openLocationPhoto } from '../lib/locationPhotos';
 import { formatDate } from '../utils/time';
 import { money, placeLabel } from '../utils/helpers';
 import { statusShort } from '../utils/orderStatus';
@@ -63,6 +64,9 @@ export default function OrderTicket({ order, actions = [], note }) {
         </View>
 
         <Line icon="location" text={placeLabel(order.building, order.room)} bold />
+        {/* "Other location": where the student is, and the photo of the place */}
+        {order.locationNote ? <Text style={styles.locationNote}>“{order.locationNote}”</Text> : null}
+        <OpenFileButton path={order.locationPhoto} label="View photo of the place" icon="image-outline" opener={openLocationPhoto} />
         <Line icon="time" text={`Delivery ${order.slot}`} />
         <Line icon="person" text={order.customerName || 'Customer'} phone={order.customerPhone} />
         <Line icon="card" text={`${money(order.total)} · ${order.payment === 'wallet' ? 'Paid with wallet' : order.payment === 'whish' ? 'Paid with Whish' : 'Cash on delivery'}`} />
@@ -133,6 +137,7 @@ const makeStyles = (colors) =>
     lineText: { flex: 1, fontSize: 13, color: colors.text, fontWeight: '600' },
     call: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
     callText: { color: colors.onPrimary, fontSize: 12, fontWeight: '800' },
+    locationNote: { fontSize: 13, color: colors.text, fontStyle: 'italic', marginTop: 4, marginLeft: 23 },
     note: { fontSize: 13, color: colors.muted, fontWeight: '700', marginTop: spacing.md },
     actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
     actionBtn: { flex: 1, paddingVertical: 12, paddingHorizontal: spacing.md },

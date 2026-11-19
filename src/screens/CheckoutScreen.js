@@ -6,6 +6,9 @@ import { cartStockProblems, useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Chip, Row } from '../components/UI';
 import CampusMap from '../components/CampusMap';
+import OtherLocationFields from '../components/OtherLocationFields';
+import { uploadLocationPhoto } from '../lib/locationPhotos';
+import { useAuth } from '../context/AuthContext';
 import RoomPicker, { defaultRoom, hasRooms, isValidRoom } from '../components/RoomPicker';
 import { getSlotState, isStoreOpen, slotLabel } from '../utils/time';
 import { deliveryFeeFor, MIN_ORDER, money, PAYMENT_LABELS, placeLabel } from '../utils/helpers';
@@ -18,6 +21,7 @@ export default function CheckoutScreen({ navigation }) {
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
   const { cart, cartSubtotal, wallet, whish, locations, placeOrder } = useApp();
+  const { user } = useAuth();
   const store = catalog.getStore(cart.storeId);
 
   const [buildingId, setBuildingId] = useState(null);
@@ -26,6 +30,9 @@ export default function CheckoutScreen({ navigation }) {
   const [payment, setPayment] = useState('wallet');
   const [errors, setErrors] = useState({});
   const [placing, setPlacing] = useState(false); // waiting for the server
+  // "Other location": description of the place and an optional photo
+  const [locationNote, setLocationNote] = useState('');
+  const [locationPhoto, setLocationPhoto] = useState(null);
 
   if (!store) return null;
 
@@ -34,6 +41,7 @@ export default function CheckoutScreen({ navigation }) {
   const building = catalog.buildings.find((b) => b.id === buildingId);
   const slot = catalog.deliverySlots.find((s) => s.id === slotId);
   const buildingName = (id) => catalog.buildings.find((b) => b.id === id)?.name;
+  const otherPlace = !!building?.needs_description; // "Other location"
 
   // A new building: keep the room only if it belongs to that building
   const chooseBuilding = (id) => {
@@ -52,6 +60,7 @@ export default function CheckoutScreen({ navigation }) {
     if (!building) e.building = 'Choose a building.';
     if (!room) e.room = 'Choose a room.';
     else if (building && !isValidRoom(building, room, catalog.rooms)) e.room = `Choose a room of ${building.name}.`;
+    if (otherPlace && locationNote.trim().length < 5) e.locationNote = 'Describe where you are (at least 5 characters).';
     if (!slot) e.slot = 'Choose a delivery time.';
     else if (getSlotState(slot, store).disabled) e.slot = 'This slot is no longer available. Choose another one.';
     if (payment === 'whish' && !whish) e.payment = 'Link your Whish account first (Profile → Whish Money).';
@@ -72,7 +81,9 @@ export default function CheckoutScreen({ navigation }) {
     if (!validate()) return;
     showDialog(
       'Confirm order',
-      `${store.name}\nDeliver to ${placeLabel(building.name, room)}\nTime: ${slotLabel(slot)}\nPayment: ${PAYMENT_LABELS[payment]}\nTotal: ${money(total)}`,
+      `${store.name}\nDeliver to ${placeLabel(building.name, room)}${otherPlace ? ` – ${locationNote.trim()}` : ''}${
+        otherPlace && locationPhoto ? ' (with photo)' : ''
+      }\nTime: ${slotLabel(slot)}\nPayment: ${PAYMENT_LABELS[payment]}\nTotal: ${money(total)}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -80,12 +91,25 @@ export default function CheckoutScreen({ navigation }) {
           onPress: async () => {
             // The server checks the stock and the wallet again and places the order
             setPlacing(true);
+            // the photo of the place is sent first
+            let photoPath = null;
+            if (otherPlace && locationPhoto) {
+              const uploaded = await uploadLocationPhoto(user.id, locationPhoto);
+              if (uploaded.error) {
+                setPlacing(false);
+                setErrors({ form: uploaded.error });
+                return;
+              }
+              photoPath = uploaded.path;
+            }
             const result = await placeOrder({
               store,
               building: building.name,
               room,
               slot: slotLabel(slot),
               payment,
+              locationNote: otherPlace ? locationNote.trim() : null,
+              locationPhoto: photoPath,
             });
             setPlacing(false);
             if (result.error) {
@@ -152,7 +176,17 @@ export default function CheckoutScreen({ navigation }) {
         </View>
         {errors.building ? <Text style={styles.error}>{errors.building}</Text> : null}
         <View style={{ marginTop: spacing.md }}>
-          <RoomPicker buildingId={buildingId} value={room} onChange={setRoom} error={errors.room} />
+          {otherPlace ? (
+            <OtherLocationFields
+              note={locationNote}
+              onNoteChange={setLocationNote}
+              photo={locationPhoto}
+              onPhotoChange={setLocationPhoto}
+              error={errors.locationNote}
+            />
+          ) : (
+            <RoomPicker buildingId={buildingId} value={room} onChange={setRoom} error={errors.room} />
+          )}
         </View>
       </Card>
 
