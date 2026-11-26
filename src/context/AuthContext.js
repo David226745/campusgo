@@ -31,6 +31,15 @@ const toUser = (row, duty = null) => ({
  * with the CampusGo details (name, student ID, faculty, phone, role, wallet).
  * The session is kept on the phone, so the user stays signed in.
  */
+// Every account with its staff assignment (admin view)
+const fetchUsers = async () => {
+  const [rows, duties] = await Promise.all([
+    supabase.from('profiles').select('*').order('created_at').then(check),
+    supabase.from('staff_assignments').select('*').then((r) => r.data || []),
+  ]);
+  return rows.map((r) => toUser(r, toDuty(duties.find((d) => d.user_id === r.id))));
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [users, setUsers] = useState([]); // all accounts, loaded for admins only
@@ -72,11 +81,7 @@ export function AuthProvider({ children }) {
 
   const refreshUsers = useCallback(async () => {
     try {
-      const [rows, duties] = await Promise.all([
-        supabase.from('profiles').select('*').order('created_at').then(check),
-        supabase.from('staff_assignments').select('*').then((r) => r.data || []),
-      ]);
-      setUsers(rows.map((r) => toUser(r, toDuty(duties.find((d) => d.user_id === r.id)))));
+      setUsers(await fetchUsers());
       setDbOnline(true);
     } catch (e) {
       setDbOnline(!/fetch|network/i.test(e.message || ''));
@@ -113,8 +118,21 @@ export function AuthProvider({ children }) {
 
   // Admins see every account
   useEffect(() => {
-    if (user?.role === 'admin') refreshUsers();
-  }, [user?.role, refreshUsers]);
+    if (user?.role !== 'admin') return;
+    let active = true;
+    fetchUsers()
+      .then((list) => {
+        if (!active) return;
+        setUsers(list);
+        setDbOnline(true);
+      })
+      .catch((e) => {
+        if (active) setDbOnline(!/fetch|network/i.test(e.message || ''));
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.role]);
 
   // ---------- Sign in / sign up / sign out (they return an error message, or null) ----------
   const login = async (email, password) => {
