@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { check, errorMessage, supabase } from '../lib/supabase';
+import { cacheClearUser, cacheSet } from '../lib/localCache';
 import { useTheme } from './ThemeContext';
 
 // Roles: 'student' and 'staff' use the ordering app, 'admin' gets the admin panel,
@@ -29,7 +30,8 @@ const toUser = (row, duty = null) => ({
 /**
  * Accounts are Supabase Auth users. Each one has a row in the `profiles` table
  * with the CampusGo details (name, student ID, faculty, phone, role, wallet).
- * The session is kept on the phone, so the user stays signed in.
+ * The session and a profile mirror are kept on the phone (AsyncStorage);
+ * passwords stay in Supabase Auth only.
  */
 // Every account with its staff assignment (admin view)
 const fetchUsers = async () => {
@@ -57,6 +59,7 @@ export function AuthProvider({ children }) {
       const profile = toUser(row, toDuty(duty));
       setUser(profile);
       setDarkMode(!!profile.darkMode); // the theme saved with the account
+      cacheSet(userId, 'profile', profile); // phone mirror (no password)
       return profile;
     },
     [setDarkMode]
@@ -66,15 +69,22 @@ export function AuthProvider({ children }) {
   const setMyDeliveryZones = async (zones) => {
     const { error } = await supabase.rpc('set_my_delivery_zones', { p_zones: zones });
     if (error) return errorMessage(error);
-    setUser((u) => (u ? { ...u, duty: { ...u.duty, zones } } : u));
+    setUser((u) => {
+      if (!u) return u;
+      const next = { ...u, duty: { ...u.duty, zones } };
+      cacheSet(u.id, 'profile', next);
+      return next;
+    });
     return null;
   };
 
-  // Dark mode switch: change the screen right away and save the choice in Supabase
+  // Dark mode switch: change the screen right away and save the choice in Supabase + phone mirror
   const setDarkPreference = async (enabled) => {
     setDarkMode(enabled);
     if (!user) return;
-    setUser((u) => ({ ...u, darkMode: enabled }));
+    const next = { ...user, darkMode: enabled };
+    setUser(next);
+    cacheSet(user.id, 'profile', next);
     const { error } = await supabase.from('profiles').update({ dark_mode: enabled }).eq('id', user.id);
     if (error) console.warn('Could not save the theme:', errorMessage(error));
   };
@@ -162,7 +172,9 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     // 'local': sign out on this phone only (the same account may be open on another phone)
+    const id = user?.id;
     await supabase.auth.signOut({ scope: 'local' });
+    if (id) await cacheClearUser(id); // remove the phone mirror of this account
     setUser(null);
     setDarkMode(false);
   };

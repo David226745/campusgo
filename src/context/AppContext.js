@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { check, errorMessage, supabase } from '../lib/supabase';
+import { cacheGet, cacheSet } from '../lib/localCache';
 import { deletePrintFiles } from '../lib/printFiles';
 import { notify, setupNotifications } from '../lib/notify';
 import { statusLabel } from '../utils/orderStatus';
@@ -42,8 +43,9 @@ const toLocation = (r) => ({ id: r.id, label: r.label, buildingId: r.building_id
 const AppContext = createContext(null);
 
 /**
- * Data of the signed-in user, all stored in Supabase:
- * cart, orders, wallet, saved locations and the dummy Whish Money account.
+ * Data of the signed-in user.
+ * Source of truth: Supabase. Mirror on the phone: AsyncStorage (localCache),
+ * so the same cart / orders / wallet / locations appear after a restart.
  */
 export function AppProvider({ children }) {
   const { user } = useAuth();
@@ -74,6 +76,7 @@ export function AppProvider({ children }) {
     }
     lastStatus.current = Object.fromEntries(list.map((o) => [o.id, o.status]));
     setOrders(list);
+    cacheSet(user.id, 'orders', list);
   }, [user?.id]);
 
   const loadWallet = useCallback(async () => {
@@ -81,13 +84,17 @@ export function AppProvider({ children }) {
       supabase.from('profiles').select('wallet_balance').eq('id', user.id).single(),
       supabase.from('wallet_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     ]).then((results) => results.map(check));
-    setWallet({ balance: Number(profile.wallet_balance), transactions: transactions.map(toTransaction) });
+    const next = { balance: Number(profile.wallet_balance), transactions: transactions.map(toTransaction) };
+    setWallet(next);
+    cacheSet(user.id, 'wallet', next);
   }, [user?.id]);
 
   const loadCart = useCallback(async () => {
     const row = check(await supabase.from('carts').select('store_id, items').eq('user_id', user.id).maybeSingle());
     cartFromServer.current = true;
-    setCart(row ? { storeId: row.store_id, items: row.items || [] } : emptyCart());
+    const next = row ? { storeId: row.store_id, items: row.items || [] } : emptyCart();
+    setCart(next);
+    cacheSet(user.id, 'cart', next);
   }, [user?.id]);
 
   const loadWhish = useCallback(async () => {
@@ -95,16 +102,18 @@ export function AppProvider({ children }) {
       supabase.from('whish_accounts').select('*').eq('user_id', user.id).maybeSingle(),
       supabase.from('whish_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     ]).then((results) => results.map(check));
-    setWhish(
-      account
-        ? { phone: account.phone, holderName: account.holder_name, balance: Number(account.balance), transactions: transactions.map(toTransaction) }
-        : null
-    );
+    const next = account
+      ? { phone: account.phone, holderName: account.holder_name, balance: Number(account.balance), transactions: transactions.map(toTransaction) }
+      : null;
+    setWhish(next);
+    cacheSet(user.id, 'whish', next);
   }, [user?.id]);
 
   const loadLocations = useCallback(async () => {
     const rows = check(await supabase.from('saved_locations').select('*').eq('user_id', user.id).order('created_at'));
-    setLocations(rows.map(toLocation));
+    const next = rows.map(toLocation);
+    setLocations(next);
+    cacheSet(user.id, 'locations', next);
   }, [user?.id]);
 
   useEffect(() => {
@@ -120,6 +129,27 @@ export function AppProvider({ children }) {
     }
     let active = true;
     (async () => {
+      // 1) show the phone mirror right away  2) refresh from Supabase and rewrite the mirror
+      const [cachedCart, cachedOrders, cachedWallet, cachedLocations, cachedWhish] = await Promise.all([
+        cacheGet(user.id, 'cart'),
+        cacheGet(user.id, 'orders', []),
+        cacheGet(user.id, 'wallet'),
+        cacheGet(user.id, 'locations', []),
+        cacheGet(user.id, 'whish'),
+      ]);
+      if (!active) return;
+      if (cachedCart) {
+        cartFromServer.current = true;
+        setCart(cachedCart);
+      }
+      if (cachedOrders?.length) {
+        lastStatus.current = Object.fromEntries(cachedOrders.map((o) => [o.id, o.status]));
+        setOrders(cachedOrders);
+      }
+      if (cachedWallet) setWallet(cachedWallet);
+      if (cachedLocations) setLocations(cachedLocations);
+      if (cachedWhish !== null && cachedWhish !== undefined) setWhish(cachedWhish);
+
       try {
         await Promise.all([loadCart(), loadOrders(), loadWallet(), loadLocations(), loadWhish()]);
         setupNotifications(); // asks for permission once
@@ -134,13 +164,14 @@ export function AppProvider({ children }) {
     };
   }, [user?.id, loadCart, loadOrders, loadWallet, loadLocations, loadWhish]);
 
-  // Save the cart in Supabase after each change (grouped: at most one save every 400 ms)
+  // Save the cart in Supabase and mirror it on the phone (grouped: at most one save every 400 ms)
   useEffect(() => {
     if (!loaded) return;
     if (cartFromServer.current) {
-      cartFromServer.current = false; // this change came from Supabase itself
+      cartFromServer.current = false; // this change came from Supabase / the local cache
       return;
     }
+    cacheSet(user.id, 'cart', cart);
     const timer = setTimeout(() => {
       supabase
         .from('carts')
@@ -151,6 +182,24 @@ export function AppProvider({ children }) {
     }, 400);
     return () => clearTimeout(timer); // cleanup: a newer change replaces this save
   }, [cart, loaded, user?.id]);
+
+  // Keep the phone mirror in sync with whatever the screens just changed
+  useEffect(() => {
+    if (!loaded) return;
+    cacheSet(user.id, 'orders', orders);
+  }, [orders, loaded, user?.id]);
+  useEffect(() => {
+    if (!loaded) return;
+    cacheSet(user.id, 'wallet', wallet);
+  }, [wallet, loaded, user?.id]);
+  useEffect(() => {
+    if (!loaded) return;
+    cacheSet(user.id, 'locations', locations);
+  }, [locations, loaded, user?.id]);
+  useEffect(() => {
+    if (!loaded) return;
+    cacheSet(user.id, 'whish', whish);
+  }, [whish, loaded, user?.id]);
 
   // Live updates of the user's orders (the store and the courier change the status), with cleanup
   useEffect(() => {
