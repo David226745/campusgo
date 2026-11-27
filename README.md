@@ -171,7 +171,7 @@ sends `src/data/campus.json` to Supabase (signs in as the demo admin, server fun
 
 ### Everything else is in Supabase
 
-Accounts, cart, orders, wallet, saved locations and the dark-mode choice are all stored in Supabase. Nothing is kept on the phone, not even the sign-in: every time the app starts it opens on **Login / Sign up** (the session lives in memory only, `persistSession: false` in `src/lib/supabase.js`). Right after signing in, a skeleton of the app is shown while the account's data downloads. The app has no offline copy: without internet it shows "Cannot load the stores" with a **Try again** button.
+Accounts, cart, orders, wallet, saved locations and the dark-mode choice are stored in **Supabase** (source of truth) and mirrored on the phone with **AsyncStorage** (`src/lib/localCache.js`), so they reappear quickly after a restart. The sign-in session is also kept in AsyncStorage (`persistSession: true` in `src/lib/supabase.js`). Passwords are never stored on the phone — only Supabase Auth holds them. Logging out clears that account's local mirror. The catalog still uses `campus.json` as a startup fallback, then live Supabase data.
 
 **Live updates:** when stock, stores, couriers or an order change, Supabase tells every open app right away (Realtime), and the catalog is also reloaded every 30 seconds.
 
