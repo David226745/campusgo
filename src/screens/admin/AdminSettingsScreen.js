@@ -12,6 +12,7 @@ import DbStatus from '../../components/DbStatus';
 import { usePasswordResets } from '../../context/PasswordResetsContext';
 import { radius, shadow, spacing } from '../../theme';
 
+// Admin hub: overview stats, password resets → AdminPasswordResets, catalog reset, logout.
 export default function AdminSettingsScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();

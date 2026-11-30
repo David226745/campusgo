@@ -7,14 +7,15 @@ import { useTheme } from './ThemeContext';
 // 'store' (a store team, e.g. Cafeteria) and 'courier' get the order dispatch screens.
 // Store teams and couriers are 'staff' accounts with a row in staff_assignments.
 export const ACCOUNT_TYPES = ['student', 'staff', 'store', 'courier', 'admin'];
+// Resolve role for routing (student app vs store/courier/admin boards).
 export const roleOf = (u) => u?.duty?.kind || u?.role || (u?.faculty === 'Staff' ? 'staff' : 'student');
 
 const AuthContext = createContext(null);
 
-// zones: buildings a courier delivers to (empty = all buildings)
+// Map staff_assignments row → duty used on store/courier boards.
 const toDuty = (row) => (row ? { kind: row.kind, team: row.team, zones: row.delivery_zones || [] } : null);
 
-// Database row (profiles table) -> object used by the screens
+// Map profiles row → user object for Profile, Home, and admin screens.
 const toUser = (row, duty = null) => ({
   id: row.id,
   email: row.email,
@@ -33,7 +34,7 @@ const toUser = (row, duty = null) => ({
  * The session and a profile mirror are kept on the phone (AsyncStorage);
  * passwords stay in Supabase Auth only.
  */
-// Every account with its staff assignment (admin view)
+// Load every account + duty for AdminStaffScreen / AdminUserFormScreen.
 const fetchUsers = async () => {
   const [rows, duties] = await Promise.all([
     supabase.from('profiles').select('*').order('created_at').then(check),
@@ -42,6 +43,7 @@ const fetchUsers = async () => {
   return rows.map((r) => toUser(r, toDuty(duties.find((d) => d.user_id === r.id))));
 };
 
+// Auth session + profile for Login, SignUp, Profile, and role-based app entry.
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [users, setUsers] = useState([]); // all accounts, loaded for admins only
@@ -49,6 +51,7 @@ export function AuthProvider({ children }) {
   const [dbOnline, setDbOnline] = useState(true);
   const { setDarkMode } = useTheme();
 
+  // Fetch profile + duty after login / app start; sync theme + phone cache.
   const loadProfile = useCallback(
     async (userId) => {
       const [row, duty] = await Promise.all([
@@ -65,7 +68,7 @@ export function AuthProvider({ children }) {
     [setDarkMode]
   );
 
-  // Courier: buildings they deliver to (ids, e.g. ['A', 'D']; empty = all). Returns an error message or null.
+  // Courier delivery buildings (StaffProfileScreen); empty = all.
   const setMyDeliveryZones = async (zones) => {
     const { error } = await supabase.rpc('set_my_delivery_zones', { p_zones: zones });
     if (error) return errorMessage(error);
@@ -78,7 +81,7 @@ export function AuthProvider({ children }) {
     return null;
   };
 
-  // Dark mode switch: change the screen right away and save the choice in Supabase + phone mirror
+  // Toggle dark mode on screen and persist (Profile / StaffProfile).
   const setDarkPreference = async (enabled) => {
     setDarkMode(enabled);
     if (!user) return;
@@ -89,6 +92,7 @@ export function AuthProvider({ children }) {
     if (error) console.warn('Could not save the theme:', errorMessage(error));
   };
 
+  // Reload admin account list (AdminStaffScreen).
   const refreshUsers = useCallback(async () => {
     try {
       setUsers(await fetchUsers());
@@ -145,6 +149,7 @@ export function AuthProvider({ children }) {
   }, [user?.role]);
 
   // ---------- Sign in / sign up / sign out (they return an error message, or null) ----------
+  // Sign in with email/password; LoginScreen → role home.
   const login = async (email, password) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     if (error) return errorMessage(error);
@@ -157,6 +162,7 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Register via RPC then auto sign-in; SignUpScreen.
   const signup = async (form) => {
     const { error } = await supabase.rpc('register_user', {
       p_email: form.email.trim().toLowerCase(),
@@ -170,6 +176,7 @@ export function AuthProvider({ children }) {
     return login(form.email, form.password); // sign in with the new account
   };
 
+  // Sign out on this device and clear cache; ProfileScreen.
   const logout = async () => {
     // 'local': sign out on this phone only (the same account may be open on another phone)
     const id = user?.id;
@@ -179,8 +186,7 @@ export function AuthProvider({ children }) {
     setDarkMode(false);
   };
 
-  // Own profile: name, faculty, phone, and optionally the password
-  // (patch.password + patch.currentPassword). Returns an error message, or null.
+  // Update own name/faculty/phone/password; EditProfileScreen.
   const updateUser = async ({ password, currentPassword, ...fields }) => {
     try {
       if (password) {
@@ -203,7 +209,7 @@ export function AuthProvider({ children }) {
   };
 
   // ---------- Admin: manage accounts (return an error message, or null) ----------
-  // Store team / courier: a 'staff' account plus its assignment (team = store team id)
+  // Upsert or clear store/courier duty; AdminUserFormScreen.
   const saveDuty = async (userId, role, team) => {
     const request =
       role === 'store' || role === 'courier'
@@ -212,8 +218,10 @@ export function AuthProvider({ children }) {
     const { error } = await request;
     return error ? errorMessage(error) : null;
   };
+  // Map UI store/courier roles to DB 'staff' role.
   const dbRole = (role) => (role === 'store' || role === 'courier' ? 'staff' : role);
 
+  // Admin creates a new account; AdminUserFormScreen.
   const addUser = async (form) => {
     const { data: newId, error } = await supabase.rpc('admin_create_user', {
       p_email: form.email.trim().toLowerCase(),
@@ -230,6 +238,7 @@ export function AuthProvider({ children }) {
     return dutyError;
   };
 
+  // Admin edits an existing account; AdminUserFormScreen / AdminStaffScreen.
   const updateUserByEmail = async (email, patch) => {
     const target = users.find((u) => u.email === email);
     if (!target) return 'Account not found.';
@@ -248,7 +257,7 @@ export function AuthProvider({ children }) {
     return dutyError;
   };
 
-  // Deletes the account and its orders, wallet and saved locations
+  // Admin deletes account + orders/wallet/locations; AdminStaffScreen.
   const deleteUser = async (email) => {
     const target = users.find((u) => u.email === email);
     if (!target) return 'Account not found.';

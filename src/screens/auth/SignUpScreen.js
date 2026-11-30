@@ -11,6 +11,7 @@ import { useStyles } from '../../context/ThemeContext';
 
 const initial = { fullName: '', email: '', studentId: '', faculty: '', phone: '', password: '', confirm: '' };
 
+// Checks UA email, 8-digit ID, Lebanese phone, faculty, and password rules before signup
 function validate(f) {
   const e = {};
   if (f.fullName.trim().split(/\s+/).length < 2) e.fullName = 'Enter your first and last name.';
@@ -26,6 +27,7 @@ function validate(f) {
   return e;
 }
 
+// Registration screen: Antonine student/staff details → AuthContext.signup after validate()
 export default function SignUpScreen() {
   const styles = useStyles(makeStyles);
   const { faculties } = useCatalog(); // list stored in Supabase (settings table)
@@ -33,8 +35,10 @@ export default function SignUpScreen() {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false); // waiting for the server
+  // Field updater for FormInputs / faculty chips (one key at a time)
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Runs validate, strips confirm, trims fields, then signup(); form errors show inline
   const onSubmit = async () => {
     const e = validate(form);
     setErrors(e);
@@ -120,6 +124,7 @@ export default function SignUpScreen() {
   );
 }
 
+// Theme-aware styles for the signup cards, faculty chips, and form errors
 const makeStyles = (colors) =>
   StyleSheet.create({
     screen: { backgroundColor: colors.bg },

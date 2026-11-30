@@ -4,9 +4,7 @@ import { useApp } from '../context/AppContext';
 import { useDialog } from '../context/DialogContext';
 import { isStoreOpen } from '../utils/time';
 
-// Everything needed to buy one product: option choices, price, quantity limited by the
-// stock, and adding to the cart. Shared by the product page and the quick-view window,
-// so both follow exactly the same rules (stock, closed store, one store per cart).
+// Buy-one-product state (options, stock-limited qty, add to cart); shared by ProductDetailsScreen and QuickViewModal.
 export default function useProductPurchase(product, store) {
   const showDialog = useDialog();
   const catalog = useCatalog();

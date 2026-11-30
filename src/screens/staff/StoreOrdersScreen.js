@@ -9,11 +9,12 @@ const TABS = [
   { key: 'done', label: 'Done', icon: 'checkmark-done', filter: (o) => o.status === 'Delivered' || o.status === 'Cancelled', empty: 'No finished orders yet' },
 ];
 
-// Buttons of a store team (also used by the admin): Approve → Mark as ready, or Reject a new order
+// Store-team ticket actions: Approve → Ready (or print flow), Reject; also reused by admin
 export function useStoreTicket() {
   const { storeAction } = useOrderBoard();
   const showDialog = useDialog();
 
+  // Confirm dialog before reject; cash restocks, card also refunds the student
   const confirmReject = (order) =>
     new Promise((resolve) =>
       showDialog(
@@ -26,6 +27,7 @@ export function useStoreTicket() {
       )
     );
 
+  // Per-status note + buttons for OrderBoard tickets (printing office has a special ready label)
   return (order) => {
     const isPrint = order.storeId === 'printing' || order.team === 'printing' || order.items?.some((i) => i.productId === 'print-job');
     switch (order.status) {
@@ -56,6 +58,7 @@ export function useStoreTicket() {
   };
 }
 
+// Store orders board: To do / Courier / Done tabs wired to useStoreTicket actions
 export default function StoreOrdersScreen() {
   const ticketProps = useStoreTicket();
   return <OrderBoard tabs={TABS} ticketProps={ticketProps} />;

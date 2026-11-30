@@ -4,11 +4,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-// Bundled (static) images: the Antonine University logo, in blue for the light
-// theme and in white for the dark theme
+// Bundled Antonine wordmark shown on the startup splash.
 const logo = require('../../assets/campusgo-antonine-v2.png');
 
-// Shown while the app starts (loading the session and the user's data)
+// Branding splash while session/user data loads — app startup before main navigation.
 export default function WelcomeSplash() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

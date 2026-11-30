@@ -14,6 +14,7 @@ const COLORS = ['#E07A3F', '#8B5E3C', '#2E7D6B', '#4A5BC4', '#C2410C', '#7C3AED'
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+// Create/edit a store (from AdminStores); validates, saveStore, then goBack.
 export default function AdminStoreFormScreen({ route, navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

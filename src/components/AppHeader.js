@@ -5,12 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-/**
- * Custom navigation header used by every stack.
- * - `back` is provided by the stack navigator when there is a previous screen:
- *   in that case a back arrow is shown.
- * - the title and the right button come from the screen options.
- */
+// Custom stack header with optional back, title, and right slot — all navigators.
 export default function AppHeader({ navigation, route, options, back }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

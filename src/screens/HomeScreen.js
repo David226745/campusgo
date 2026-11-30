@@ -12,6 +12,7 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 const CATEGORY_ICONS = { All: 'apps', Food: 'restaurant', Drinks: 'cafe', Stationery: 'book' };
 
+// Browses campus stores (search/category); taps open StoreMenu, wallet tile → Wallet.
 export default function HomeScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -109,6 +110,7 @@ export default function HomeScreen({ navigation }) {
     </View>
   );
 
+  // One store card in the list → navigates to StoreMenu for that storeId.
   const renderStore = ({ item }) => {
     const open = isStoreOpen(item, now);
     return (

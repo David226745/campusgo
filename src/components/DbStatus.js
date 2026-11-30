@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { radius, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-// Shows whether the Supabase backend can be reached. Tap to check again.
+// Supabase reachability pill (tap to recheck) — LoginScreen / AdminSettings / StaffProfile.
 export default function DbStatus() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

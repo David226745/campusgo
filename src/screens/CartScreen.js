@@ -10,6 +10,7 @@ import { useDialog } from '../context/DialogContext';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
+// Cart lines and totals; Checkout when valid, or Home when empty.
 export default function CartScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -48,15 +49,17 @@ export default function CartScreen({ navigation }) {
   // Items wanted in a larger quantity than what is available now
   const stockProblems = cartStockProblems(cart, catalog.products);
 
-  // Highest quantity allowed for a cart line: the product's stock minus its other lines in the cart
+  // Max qty for a line: catalog stock minus other cart lines of the same product.
   const maxFor = (item) => stockOf(catalog.getProduct(item.productId)) - qtyInCart(cart, item.productId, item.key);
 
+  // Confirm dialog before clearCart (header “Empty cart”).
   const confirmClear = () =>
     showDialog('Empty cart?', 'All items will be removed.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Empty', style: 'destructive', onPress: clearCart },
     ]);
 
+  // One cart row: qty stepper / print tag, remove, stock warnings.
   const renderItem = ({ item }) => (
     <View style={styles.item}>
       <Photo uri={item.image} emoji={item.emoji} emojiSize={30} style={styles.image} />

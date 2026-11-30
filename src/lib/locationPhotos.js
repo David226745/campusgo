@@ -9,10 +9,7 @@ import { errorMessage, supabase } from './supabase';
 
 const BUCKET = 'location-photos';
 
-/**
- * Takes a photo with the camera ('camera') or picks one from the gallery ('library').
- * Returns { asset } (uri, mimeType...), { canceled: true }, or { error }.
- */
+// Takes/picks a delivery-place photo (camera or gallery); used by OtherLocationFields at checkout.
 export async function pickLocationPhoto(source) {
   try {
     if (source === 'camera') {
@@ -28,7 +25,7 @@ export async function pickLocationPhoto(source) {
   }
 }
 
-// Uploads the photo. Returns { path } or { error }.
+// Uploads the "Other location" photo to Storage; used by CheckoutScreen. Returns { path } or { error }.
 export async function uploadLocationPhoto(userId, asset) {
   try {
     const type = asset.mimeType || 'image/jpeg';
@@ -44,14 +41,14 @@ export async function uploadLocationPhoto(userId, asset) {
   }
 }
 
-// Private link to the photo (10 minutes)
+// Returns a 10-min private signed URL for a location photo; used by openLocationPhoto (orders/tracking).
 export async function locationPhotoUrl(path) {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 600);
   if (error) throw new Error(errorMessage(error));
   return data.signedUrl;
 }
 
-// Opens the photo in the browser / photo viewer. Returns an error message or null.
+// Opens the location photo in the browser/viewer; used by OrderTicket and OrderTrackingScreen. Returns error or null.
 export async function openLocationPhoto(path) {
   try {
     const url = await locationPhotoUrl(path);

@@ -14,6 +14,7 @@ export const EMAIL_DOMAIN = '@ua.edu.lb';
 // Bundled image: the merged Antonine and delivery logo
 const logo = require('../../../assets/campusgo-antonine-v2.png');
 
+// Sign-in screen: university email + password → AuthContext.login, or links to SignUp / ForgotPassword
 export default function LoginScreen({ navigation }) {
   const styles = useStyles(makeStyles);
   const { login } = useAuth();
@@ -22,6 +23,7 @@ export default function LoginScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
+  // Validates @ua.edu.lb email + password length, then calls login (errors stay on the form)
   const onSubmit = async () => {
     const e = {};
     const mail = email.trim().toLowerCase();
@@ -109,6 +111,7 @@ export default function LoginScreen({ navigation }) {
   );
 }
 
+// Theme-aware styles for the hero, overlapping form card, and demo credentials footer
 const makeStyles = (colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },

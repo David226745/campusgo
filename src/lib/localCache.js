@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Local mirror of the signed-in user's data.
-// Supabase stays the source of truth; AsyncStorage is a copy on the phone
-// (faster reopen + a fallback if the network is slow).
-// Passwords are NEVER stored here — only Supabase Auth holds them.
+// Local phone mirror of user data. Supabase stays the source of truth.
+// Linked to AuthContext (profile) and AppContext (cart, orders, wallet…).
 
+/** Builds the AsyncStorage key for one user field. */
 const key = (userId, name) => `campusgo.${userId}.${name}`;
 
+/** Reads one cached value for this user. Linked to AppContext load on sign-in. */
 export async function cacheGet(userId, name, fallback = null) {
   if (!userId) return fallback;
   try {
@@ -17,6 +17,7 @@ export async function cacheGet(userId, name, fallback = null) {
   }
 }
 
+/** Saves one cached value for this user. Linked to AppContext after every update. */
 export async function cacheSet(userId, name, value) {
   if (!userId) return;
   try {
@@ -26,7 +27,7 @@ export async function cacheSet(userId, name, value) {
   }
 }
 
-// Clears the mirror for one account (called on log out)
+/** Clears this user's local mirror on logout. Linked to AuthContext.logout. */
 export async function cacheClearUser(userId) {
   if (!userId) return;
   try {

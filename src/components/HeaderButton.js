@@ -3,7 +3,7 @@ import { TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 
-// Round orange button for the navigation header (e.g. "+" to add an item)
+// Round header action button (e.g. add) — AdminStores / AdminProducts / AdminStaff.
 export default function HeaderButton({ icon = 'add', onPress }) {
   const { colors } = useTheme();
   return (

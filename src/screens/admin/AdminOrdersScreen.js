@@ -10,8 +10,7 @@ import { useStoreTicket } from '../staff/StoreOrdersScreen';
 import { isActiveOrder } from '../../utils/orderStatus';
 import { radius, shadow, spacing } from '../../theme';
 
-// Every order of every store, live. The admin sees which courier took each order
-// and can approve / mark ready on behalf of a store team.
+// Live all-store order board; admin can approve/mark ready like a store team (OrderBoard + useStoreTicket).
 export default function AdminOrdersScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

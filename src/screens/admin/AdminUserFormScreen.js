@@ -16,7 +16,7 @@ const TYPE_INFO = {
   admin: { label: 'Admin', icon: 'shield-checkmark' },
 };
 
-// Add a new account, or edit an existing one (route params: email, or role for a new account)
+// Add/edit an account (from AdminStaff; params: email or role); addUser/updateUserByEmail then goBack.
 export default function AdminUserFormScreen({ route, navigation }) {
   const styles = useStyles(makeStyles);
   const { faculties, teams } = useCatalog(); // stored in Supabase (settings and stores tables)

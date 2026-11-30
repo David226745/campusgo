@@ -12,19 +12,18 @@ export const PROTECTED_STORES = ['printing'];
 
 const REFRESH_MS = 30000; // reload the catalog regularly so stock quantities stay up to date
 
-// Available quantity of a product
+// Available stock for a product; StoreMenu / Cart / AdminProducts.
 export function stockOf(product) {
   if (!product) return 0;
   return Math.max(0, product.stock || 0);
 }
 
-// How many units of a product are already in a cart (all option variants together)
+// Qty of a product already in cart (all variants); ProductDetails / Cart.
 export function qtyInCart(cart, productId, exceptKey) {
   return cart.items.filter((i) => i.productId === productId && i.key !== exceptKey).reduce((sum, i) => sum + i.qty, 0);
 }
 
-// Products of the cart that are wanted in a larger quantity than what is available
-// (e.g. the admin lowered the quantity, or another student took the last ones).
+// Cart lines over available stock; CartScreen / CheckoutScreen warnings.
 export function cartStockProblems(cart, products) {
   const wanted = {};
   cart.items.forEach((i) => {
@@ -37,6 +36,7 @@ export function cartStockProblems(cart, products) {
 }
 
 // ---------- database rows <-> objects used by the screens ----------
+// Map stores row → store for Home / StoreMenu / admin store screens.
 const toStore = (r) => ({
   id: r.id,
   name: r.name,
@@ -55,7 +55,7 @@ const toStore = (r) => ({
   openMode: r.open_mode || 'auto', // auto / always_open / always_closed (see isStoreOpen)
 });
 
-// One entry per store team, named after its main store: [{ id, name, icon, color, storeIds }]
+// Group stores into teams for AdminUserForm / staff assignment.
 export function teamsOf(stores) {
   const teams = [];
   stores.forEach((s) => {
@@ -66,6 +66,7 @@ export function teamsOf(stores) {
   });
   return teams;
 }
+// Map store object → DB columns for AdminStoreFormScreen upserts.
 const fromStore = (s) => ({
   id: s.id,
   name: s.name,
@@ -82,6 +83,7 @@ const fromStore = (s) => ({
   service_type: s.serviceType || 'other',
   open_mode: s.openMode || 'auto',
 });
+// Map products row → product for StoreMenu / ProductDetails / admin.
 const toProduct = (r) => ({
   id: r.id,
   storeId: r.store_id,
@@ -95,6 +97,7 @@ const toProduct = (r) => ({
   description: r.description,
   options: r.options || [],
 });
+// Map product object → DB columns for AdminProductFormScreen upserts.
 const fromProduct = (p) => ({
   id: p.id,
   store_id: p.storeId,
@@ -121,7 +124,7 @@ const empty = () => ({
   printPrices: { bw: 0, color: 0, binding: { none: 0, staple: 0, spiral: 0 }, maxPages: 0 },
 });
 
-// Database rows (or the same rows from the JSON file) -> catalog used by the screens
+// Build screen catalog from DB (or campus.json) rows.
 function toCatalog({ stores, products, buildings, slots, couriers = [], settings }) {
   const setting = (key, otherwise) => settings[key] ?? otherwise;
   return {
@@ -141,6 +144,7 @@ function toCatalog({ stores, products, buildings, slots, couriers = [], settings
 // Dummy data from src/data/campus.json: shown as soon as the app starts (and when
 // Supabase cannot be reached). The live data from Supabase then replaces it.
 // Update the file with "npm run data:export", send it to Supabase with "npm run data:upload".
+// Instant offline catalog from campus.json until Supabase loads.
 const fromJson = () =>
   toCatalog({
     stores: campusData.stores,
@@ -152,13 +156,14 @@ const fromJson = () =>
 
 const CatalogContext = createContext(null);
 
+// Live campus catalog for Home, menus, checkout, and admin CRUD.
 export function CatalogProvider({ children }) {
   const { user } = useAuth();
   const [catalog, setCatalog] = useState(fromJson);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(null); // set when Supabase cannot be reached
 
-  // Downloads the whole catalog (5 small tables + the printing prices)
+  // Pull stores/products/buildings/slots/settings from Supabase.
   const refresh = useCallback(async () => {
     try {
       const [stores, products, buildings, slots, couriers, settings] = await Promise.all([
@@ -205,8 +210,7 @@ export function CatalogProvider({ children }) {
     };
   }, [refresh, user?.id]);
 
-  // Runs a change on the server; the screen is updated right away (optimistic update)
-  // and the catalog is downloaded again if the server refuses the change.
+  // Optimistic local update + server write; rolls back via refresh on error.
   const run = async (localChange, request) => {
     if (localChange) setCatalog(localChange);
     const { error } = await request;
@@ -219,7 +223,7 @@ export function CatalogProvider({ children }) {
   };
 
   // ---------- Stores (admin) ----------
-  // Adds the store if it has no id yet, otherwise updates it
+  // Create or update a store; AdminStoreFormScreen.
   const saveStore = (store) => {
     const id = store.id || `store-${makeId('')}`;
     const full = { ...store, id, team: store.team || id };
@@ -233,7 +237,7 @@ export function CatalogProvider({ children }) {
     return id;
   };
 
-  // Deleting a store also deletes its products (on the server: "on delete cascade")
+  // Delete store + cascaded products; AdminStoresScreen (not protected).
   const deleteStore = (id) => {
     if (PROTECTED_STORES.includes(id)) return false;
     run(
@@ -244,6 +248,7 @@ export function CatalogProvider({ children }) {
   };
 
   // ---------- Products (admin) ----------
+  // Create or update a product; AdminProductFormScreen.
   const saveProduct = (product) => {
     const id = product.id || makeId('p');
     const full = { options: [], ...product, id };
@@ -258,10 +263,11 @@ export function CatalogProvider({ children }) {
     return id;
   };
 
+  // Delete a product; AdminProductsScreen.
   const deleteProduct = (id) =>
     run((c) => ({ ...c, products: c.products.filter((p) => p.id !== id) }), supabase.from('products').delete().eq('id', id));
 
-  // Set the available quantity of a product (0 = out of stock)
+  // Set stock qty (0 = out); AdminProductsScreen / AdminProductForm.
   const setStock = (id, qty) => {
     const stock = Math.max(0, Math.floor(qty));
     return run(
@@ -270,7 +276,7 @@ export function CatalogProvider({ children }) {
     );
   };
 
-  // Restore the original data (server function, admins only)
+  // Restore seed catalog via RPC; AdminSettingsScreen.
   const resetCatalog = async () => {
     const error = await run(null, supabase.rpc('reset_catalog'));
     if (!error) await refresh();

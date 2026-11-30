@@ -9,6 +9,7 @@ import { money } from '../../utils/helpers';
 import { useDialog } from '../../context/DialogContext';
 import { radius, shadow, spacing } from '../../theme';
 
+// Products for one store (from AdminStores); +/edit → AdminProductForm, stock via QuantityStepper.
 export default function AdminProductsScreen({ route, navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();

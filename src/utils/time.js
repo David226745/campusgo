@@ -8,23 +8,25 @@
 export const CAMPUS_TIME_ZONE = 'Asia/Beirut';
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// Open modes of a store (stores.open_mode)
+/** Labels for store open modes. Linked to AdminStoresScreen and AdminStoreFormScreen. */
 export const OPEN_MODES = {
   auto: 'Opening hours',
   always_open: 'Always open',
   always_closed: 'Always closed',
 };
 
+/** Current clock used for open-status refreshes. Linked to HomeScreen. */
 export function getNow() {
   return new Date();
 }
 
+/** Converts "HH:MM" to minutes since midnight. Linked to AdminStoreFormScreen and slot checks. */
 export function toMinutes(hhmm) {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }
 
-// Day of the week (0 = Sunday) and minutes since midnight on campus at `date`
+/** Campus weekday + minutes since midnight (Asia/Beirut). Helper for isStoreOpen and getSlotState. */
 let campusFormat;
 export function campusClock(date) {
   try {
@@ -39,7 +41,7 @@ export function campusClock(date) {
   }
 }
 
-// Today's date on campus, e.g. '2026-11-16'
+/** Today's campus date as YYYY-MM-DD. Linked to AdminRevenueScreen. */
 export function campusToday(now = getNow()) {
   try {
     // en-CA formats dates as YYYY-MM-DD
@@ -49,16 +51,12 @@ export function campusToday(now = getNow()) {
   }
 }
 
+/** Minutes since midnight on campus. Helper for nextAvailableSlot. */
 export function minutesOfDay(date) {
   return campusClock(date).minutes;
 }
 
-/**
- * The one rule that decides whether a store takes orders.
- *   always_open   -> open at any time (for testing)
- *   always_closed -> closed
- *   auto          -> open on its open days, between its opening and closing time
- */
+/** Returns whether the store takes orders now. Linked to HomeScreen, CheckoutScreen, CartScreen, StoreMenuScreen. */
 export function isStoreOpen(store, now = getNow()) {
   if (!store) return false;
   if (store.openMode === 'always_open') return true;
@@ -68,6 +66,7 @@ export function isStoreOpen(store, now = getNow()) {
   return minutes >= toMinutes(store.open) && minutes < toMinutes(store.close);
 }
 
+/** Short hours label for a store card. Linked to HomeScreen, StoreMenuScreen, AdminStoresScreen. */
 export function storeHoursLabel(store) {
   if (store.openMode === 'always_open') return 'Always open';
   if (store.openMode === 'always_closed') return 'Closed for now';
@@ -76,11 +75,12 @@ export function storeHoursLabel(store) {
   return `${range} · ${store.open}–${store.close}`;
 }
 
+/** Formats a delivery slot as "start–end". Linked to HomeScreen and CheckoutScreen. */
 export function slotLabel(slot) {
   return `${slot.start}–${slot.end}`;
 }
 
-// Decide whether a delivery slot can still be chosen for a given store.
+/** Whether a delivery slot can still be chosen. Linked to CheckoutScreen. */
 export function getSlotState(slot, store, now = getNow()) {
   if (store?.openMode === 'always_open') return { disabled: false, reason: '' }; // testing: any slot, any hour
   if (store?.openMode === 'always_closed') return { disabled: true, reason: 'Store closed' };
@@ -100,19 +100,20 @@ export function getSlotState(slot, store, now = getNow()) {
   return { disabled: false, reason: '' };
 }
 
-// First slot that is still reachable today (assuming ~10 min of preparation).
+/** First delivery slot still reachable today (~10 min prep). Linked to HomeScreen. */
 export function nextAvailableSlot(slots, now = getNow()) {
   const nowM = minutesOfDay(now);
   return slots.find((s) => toMinutes(s.start) - nowM >= 10) || null;
 }
 
-// "12:04:37"
+/** Formats an ISO time as HH:MM:SS. Linked to OrderTrackingScreen. */
 export function formatTime(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, '0');
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/** Formats an ISO datetime for lists and tickets. Linked to OrdersScreen, WalletScreen, OrderTrackingScreen. */
 export function formatDate(iso) {
   const d = new Date(iso);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

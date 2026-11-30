@@ -12,6 +12,7 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 const AMOUNTS = [5, 10, 20, 50];
 
+// Campus wallet balance, top-up (card/Whish), and tx list — Profile → Wallet.
 export default function WalletScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();

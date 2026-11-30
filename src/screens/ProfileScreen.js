@@ -14,6 +14,7 @@ import { useKeyboardHeight } from '../components/KeyboardScroll';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
+// Student profile, wallet/Whish shortcuts, saved locations, logout — Profile tab.
 export default function ProfileScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -176,6 +177,7 @@ export default function ProfileScreen({ navigation }) {
   );
 }
 
+// Orders / delivered / wallet stat cell — ProfileScreen identity card.
 function Stat({ value, label }) {
   const styles = useStyles(makeStyles);
   return (
@@ -186,6 +188,7 @@ function Stat({ value, label }) {
   );
 }
 
+// Tappable menu row to Wallet, Whish, or EditProfile — ProfileScreen menu card.
 function MenuRow({ icon, title, subtitle, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

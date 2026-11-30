@@ -1,5 +1,6 @@
-// Order workflow (see supabase/migrations/20261116_order_dispatch.sql):
-// the store approves and prepares the order, then a courier accepts it and delivers it.
+// Order status labels — used by tracking, orders list, and store/courier boards.
+
+/** Full workflow steps after place_order. Linked to OrderTrackingScreen. */
 export const ORDER_STEPS = ['Received', 'Confirmed', 'Ready', 'Assigned', 'On the way', 'Delivered'];
 
 const LABELS = {
@@ -12,16 +13,22 @@ const LABELS = {
   Cancelled: 'Cancelled',
 };
 
-// Short labels for badges: what the store / courier sees, and what the student sees
 const SHORT = { ...LABELS, Received: 'New', Confirmed: 'Preparing', Ready: 'Ready' };
 const CUSTOMER_SHORT = { ...LABELS, Received: 'Placed', Confirmed: 'Confirmed', Ready: 'Ready' };
 
+/** Long student-facing status text. Linked to OrderTrackingScreen. */
 export const statusLabel = (status) => LABELS[status] || status;
+
+/** Short badge for store/courier/admin boards. Linked to OrderTicket. */
 export const statusShort = (status) => SHORT[status] || status;
+
+/** Short badge for the student's Orders list. Linked to OrdersScreen. */
 export const customerStatusShort = (status) => CUSTOMER_SHORT[status] || status;
+
+/** True while the order is still in progress. Linked to filters and badges. */
 export const isActiveOrder = (status) => status !== 'Delivered' && status !== 'Cancelled';
 
-// What the student reads under each step of the timeline
+/** Hint under each timeline step on the tracking screen. Linked to OrderTrackingScreen. */
 export function stepHint(step, order) {
   const courier = order.courier || 'Your courier';
   switch (step) {

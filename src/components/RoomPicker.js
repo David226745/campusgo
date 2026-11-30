@@ -5,31 +5,26 @@ import { useStyles } from '../context/ThemeContext';
 import { Chip } from './UI';
 import { radius, spacing } from '../theme';
 
-// Rooms of a building, floor by floor: building "D" -> [["D1.1", "D1.4", ...], ["D2.1", ...], ...]
-// The room numbers come from Supabase (settings table, key "rooms").
+// Builds room ids floor-by-floor for a building (e.g. D → D1.1…) — Checkout / Profile delivery.
 export function roomsOf(buildingId, floors) {
   if (!buildingId) return [];
   return floors.map((floor) => floor.map((n) => `${buildingId}${n}`));
 }
 
-// A place without rooms (e.g. the Green Field) uses its own name as the room
+// True when the building has numbered rooms (false for outdoor spots like Green Field).
 export const hasRooms = (building) => !!building && building.has_rooms !== false;
 
-// The room to set when a building is chosen: the place's name if it has no rooms, else none yet
+// Default room when a building is chosen — outdoor place name, else empty until RoomPicker.
 export const defaultRoom = (building) => (building && !hasRooms(building) ? building.name : '');
 
-// building: { id, name, has_rooms }
+// Validates room against building/floors — CheckoutScreen / ProfileScreen delivery.
 export function isValidRoom(building, room, floors) {
   if (!building) return false;
   if (!hasRooms(building)) return room === building.name;
   return roomsOf(building.id, floors).some((floor) => floor.includes(room));
 }
 
-/**
- * Room chips for the chosen building, one row per floor.
- * For a place without rooms (Green Field), a short note instead.
- * value: the selected room (e.g. "D1.1"); onChange(room)
- */
+// Floor-by-floor room chips (or outdoor note) for the chosen building — Checkout / Profile.
 export default function RoomPicker({ buildingId, value, onChange, error }) {
   const styles = useStyles(makeStyles);
   const { rooms, buildings } = useCatalog();

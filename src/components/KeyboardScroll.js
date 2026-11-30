@@ -1,14 +1,14 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Dimensions, Keyboard, Platform, ScrollView, TextInput, View } from 'react-native';
 
-// Lets a text field ask its scroll container to bring it into view (see FormInput)
+// Context so FormInput can ask its KeyboardScroll parent to scroll into view.
 const RevealContext = createContext(null);
+// Hook for focused fields to trigger scroll-into-view — FormInput inside KeyboardScroll.
 export const useRevealOnFocus = () => useContext(RevealContext);
 
 const GAP = 24; // space kept between the focused field and the keyboard
 
-// Current keyboard height (0 when it is closed). Used by list screens (FlatList)
-// to add empty space at the end of the list while the keyboard is open.
+// Live keyboard height for FlatList bottom padding — Profile, Orders, OrderTracking.
 export function useKeyboardHeight() {
   const [height, setHeight] = useState(0);
   useEffect(() => {
@@ -24,20 +24,14 @@ export function useKeyboardHeight() {
   return height;
 }
 
-/**
- * ScrollView for screens with text fields.
- * - While the keyboard is open it adds empty space under the content, as tall as
- *   the keyboard, so the user can always scroll up to the field being typed in.
- * - When the keyboard opens, or another field is focused, it scrolls just enough
- *   to keep the focused field above the keyboard.
- */
+// ScrollView that keeps focused fields above the keyboard — auth, checkout, admin forms.
 export default function KeyboardScroll({ children, ...props }) {
   const scrollRef = useRef(null);
   const offset = useRef(0); // current scroll position
   const keyboard = useRef(0); // current keyboard height
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  // Scroll so that the focused text field sits above the keyboard
+  // Scroll the focused TextInput just above the keyboard — KeyboardScroll / FormInput.
   const reveal = () => {
     const input = TextInput.State.currentlyFocusedInput?.();
     if (!input?.measureInWindow || !keyboard.current) return;

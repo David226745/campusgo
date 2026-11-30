@@ -23,7 +23,7 @@ AppState.addEventListener('change', (state) => {
   else supabase.auth.stopAutoRefresh();
 });
 
-// Turns a Supabase / database error into a short message for the user
+// Turns a Supabase / database error into a short user message (auth screens + App/Auth/Catalog/OrderBoard contexts).
 export function errorMessage(error) {
   if (!error) return null;
   const text = error.message || String(error);
@@ -34,7 +34,7 @@ export function errorMessage(error) {
   return text;
 }
 
-// Throws when a Supabase call returned an error, so callers can use try/catch
+// Throws when a Supabase call returned an error so callers can try/catch (Auth/App/Catalog/OrderBoard/PasswordResets contexts).
 export function check({ data, error }) {
   if (error) throw error;
   return data;

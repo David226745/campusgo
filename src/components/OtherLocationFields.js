@@ -7,16 +7,13 @@ import { useDialog } from '../context/DialogContext';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { radius, spacing } from '../theme';
 
-/**
- * "Other location": the student describes where they are (required) and can add a photo
- * of the place, taken with the camera or chosen from the gallery.
- * note / onNoteChange: the description; photo / onPhotoChange: the chosen image (or null)
- */
+// "Other location" note + optional camera/gallery photo — CheckoutScreen delivery.
 export default function OtherLocationFields({ note, onNoteChange, photo, onPhotoChange, error }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const showDialog = useDialog();
 
+  // Pick a delivery-place photo from camera or gallery — OtherLocationFields on Checkout.
   const choose = async (source) => {
     const result = await pickLocationPhoto(source);
     if (result.error) showDialog('Photo', result.error);

@@ -13,6 +13,7 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 const STATUS_FILTERS = ['All', 'Active', 'Delivered', 'Cancelled'];
 
+// Past/active orders list; track → OrderTracking, reorder → Cart.
 export default function OrdersScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -21,7 +22,7 @@ export default function OrdersScreen({ navigation }) {
   const { orders, cart, reorder, reloadOrders } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
-  // pull down to reload the orders
+  // Pull-to-refresh: reloads orders from AppContext.
   const onRefresh = async () => {
     setRefreshing(true);
     await reloadOrders();
@@ -41,6 +42,7 @@ export default function OrdersScreen({ navigation }) {
     [orders, storeFilter, statusFilter]
   );
 
+  // Rebuilds cart from an order and opens CartTab.
   const doReorder = (order) => {
     const count = reorder(order);
     if (!count) {
@@ -50,6 +52,7 @@ export default function OrdersScreen({ navigation }) {
     navigation.navigate('CartTab', { screen: 'Cart' });
   };
 
+  // Reorder button: confirms if cart isn’t empty, then doReorder.
   const onReorder = (order) => {
     if (cart.items.length) {
       showDialog('Replace cart?', 'Your current cart will be replaced by the items of this order.', [
@@ -77,6 +80,7 @@ export default function OrdersScreen({ navigation }) {
     </View>
   );
 
+  // Order card: opens OrderTracking; Reorder / Track actions on the row.
   const renderOrder = ({ item: o }) => {
     const store = catalog.getStore(o.storeId);
     const tint = store?.color || colors.secondary;

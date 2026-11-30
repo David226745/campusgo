@@ -12,10 +12,7 @@ import { money, placeLabel } from '../utils/helpers';
 import { statusShort } from '../utils/orderStatus';
 import { radius, shadow, spacing } from '../theme';
 
-/**
- * One order on the board of the admin, a store team or a courier.
- * actions: [{ title, icon, variant, run }] where run() returns an error message or null.
- */
+// One order card with status, details, and action buttons — Admin/Store/Courier OrderBoard.
 export default function OrderTicket({ order, actions = [], note }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -101,7 +98,7 @@ export default function OrderTicket({ order, actions = [], note }) {
   );
 }
 
-// Icon + text line; a phone number can be tapped to call
+// Icon + text row with optional tap-to-call — OrderTicket detail lines.
 function Line({ icon, text, phone, bold, muted }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

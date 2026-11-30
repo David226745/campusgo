@@ -10,7 +10,7 @@ import * as Notifications from 'expo-notifications';
 
 let ready = null;
 
-// Asks for permission once and prepares Android's notification channel
+// Asks for permission once and prepares Android's channel; called from AppContext on app start.
 export function setupNotifications() {
   if (ready) return ready;
   ready = (async () => {
@@ -53,7 +53,7 @@ function appOnScreen() {
   return AppState.currentState === 'active';
 }
 
-// Shows a notification right away (only if the app is open and on screen)
+// Shows a local notification while the app is on screen (AppContext, OrderBoardContext, PasswordResetsContext).
 export async function notify(title, body) {
   if (!appOnScreen()) return;
   try {

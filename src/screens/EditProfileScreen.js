@@ -8,6 +8,7 @@ import { spacing } from '../theme';
 import { useCatalog } from '../context/CatalogContext';
 import { useStyles } from '../context/ThemeContext';
 
+// Edit name, faculty, phone, optional password — Profile → Edit profile.
 export default function EditProfileScreen({ navigation }) {
   const showDialog = useDialog();
   const styles = useStyles(makeStyles);

@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { shadow } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
-// Round header button that opens the cart, with an item-count badge
+// Header cart button with item-count badge — StoreMenuScreen / ProductDetails → CartTab.
 export default function CartButton() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

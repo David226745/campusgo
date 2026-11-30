@@ -4,9 +4,11 @@ import { needsAction, useOrderBoard } from '../../context/OrderBoardContext';
 import OrderBoard from '../../components/OrderBoard';
 import { placeLabel } from '../../utils/helpers';
 
+// Courier board: Available → Accept, My deliveries → Pickup/Deliver, Done for finished runs
 export default function CourierOrdersScreen() {
   const { user } = useAuth();
   const { courierAction } = useOrderBoard();
+  // Orders assigned to the signed-in courier
   const mine = (o) => o.courierId === user.id;
 
   const tabs = [
@@ -15,6 +17,7 @@ export default function CourierOrdersScreen() {
     { key: 'done', label: 'Done', icon: 'checkmark-done', filter: (o) => mine(o) && o.status === 'Delivered', empty: 'No deliveries yet' },
   ];
 
+  // Ticket note + Accept / Picked up / Delivered actions via courierAction
   const ticketProps = (order) => {
     if (needsAction(order, 'courier')) {
       return { note: `Pick up at ${order.storeName}`, actions: [{ title: 'Accept order', icon: 'hand-left', run: () => courierAction(order.id, 'accept') }] };

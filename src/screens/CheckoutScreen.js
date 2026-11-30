@@ -16,6 +16,7 @@ import { useDialog } from '../context/DialogContext';
 import { radius, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
+// Place order from Cart: where/when/pay → OrderTracking on success.
 export default function CheckoutScreen({ navigation }) {
   const showDialog = useDialog();
   const styles = useStyles(makeStyles);
@@ -43,18 +44,20 @@ export default function CheckoutScreen({ navigation }) {
   const buildingName = (id) => catalog.buildings.find((b) => b.id === id)?.name;
   const otherPlace = !!building?.needs_description; // "Other location"
 
-  // A new building: keep the room only if it belongs to that building
+  // Map/tile building pick; resets room if invalid for that building.
   const chooseBuilding = (id) => {
     const b = catalog.buildings.find((x) => x.id === id);
     setBuildingId(id);
     if (!isValidRoom(b, room, catalog.rooms)) setRoom(defaultRoom(b)); // Green Field: no room to choose
   };
 
+  // Fills building + room from a saved location chip.
   const applySaved = (loc) => {
     setBuildingId(loc.buildingId);
     setRoom(loc.room);
   };
 
+  // Checks delivery, payment, min order, store open, and stock before placeOrder.
   const validate = () => {
     const e = {};
     if (!building) e.building = 'Choose a building.';
@@ -77,6 +80,7 @@ export default function CheckoutScreen({ navigation }) {
     return Object.keys(e).length === 0;
   };
 
+  // Confirm dialog then placeOrder → OrderTracking (or Whish link via Profile).
   const onPlace = () => {
     if (!validate()) return;
     showDialog(
@@ -263,6 +267,7 @@ export default function CheckoutScreen({ navigation }) {
   );
 }
 
+// Numbered section heading for Where / When / Payment steps.
 function StepTitle({ number, title, icon }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -277,6 +282,7 @@ function StepTitle({ number, title, icon }) {
   );
 }
 
+// Payment method row (wallet / cash / Whish) in the Payment step.
 function PayOption({ icon, title, subtitle, selected, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

@@ -10,6 +10,7 @@ import { stockOf, useCatalog } from './CatalogContext';
 const emptyCart = () => ({ storeId: null, items: [] });
 
 // ---------- database rows -> objects used by the screens ----------
+// Map orders row → order object for Orders / Checkout / tracking screens.
 export const toOrder = (r) => ({
   id: r.id,
   userId: r.user_id,
@@ -47,6 +48,7 @@ const AppContext = createContext(null);
  * Source of truth: Supabase. Mirror on the phone: AsyncStorage (localCache),
  * so the same cart / orders / wallet / locations appear after a restart.
  */
+// Student cart, orders, wallet, Whish, and locations for the ordering flow.
 export function AppProvider({ children }) {
   const { user } = useAuth();
   const catalog = useCatalog();
@@ -62,6 +64,7 @@ export function AppProvider({ children }) {
   const lastStatus = useRef(null); // order id -> status, to notify when the store or the courier changes it
 
   // ---------- loading ----------
+  // Fetch user's orders + notify on status change; OrdersScreen / OrderTrackingScreen.
   const loadOrders = useCallback(async () => {
     const rows = check(await supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }));
     const list = rows.map(toOrder);
@@ -79,6 +82,7 @@ export function AppProvider({ children }) {
     cacheSet(user.id, 'orders', list);
   }, [user?.id]);
 
+  // Fetch wallet balance + history; WalletScreen / CheckoutScreen.
   const loadWallet = useCallback(async () => {
     const [profile, transactions] = await Promise.all([
       supabase.from('profiles').select('wallet_balance').eq('id', user.id).single(),
@@ -89,6 +93,7 @@ export function AppProvider({ children }) {
     cacheSet(user.id, 'wallet', next);
   }, [user?.id]);
 
+  // Fetch cart from Supabase; CartScreen / ProductDetails / Printing.
   const loadCart = useCallback(async () => {
     const row = check(await supabase.from('carts').select('store_id, items').eq('user_id', user.id).maybeSingle());
     cartFromServer.current = true;
@@ -97,6 +102,7 @@ export function AppProvider({ children }) {
     cacheSet(user.id, 'cart', next);
   }, [user?.id]);
 
+  // Fetch linked Whish account + txs; WhishScreen / CheckoutScreen.
   const loadWhish = useCallback(async () => {
     const [account, transactions] = await Promise.all([
       supabase.from('whish_accounts').select('*').eq('user_id', user.id).maybeSingle(),
@@ -109,6 +115,7 @@ export function AppProvider({ children }) {
     cacheSet(user.id, 'whish', next);
   }, [user?.id]);
 
+  // Fetch saved delivery spots; ProfileScreen / CheckoutScreen.
   const loadLocations = useCallback(async () => {
     const rows = check(await supabase.from('saved_locations').select('*').eq('user_id', user.id).order('created_at'));
     const next = rows.map(toLocation);
@@ -222,14 +229,13 @@ export function AppProvider({ children }) {
   const cartSubtotal = cart.items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
 
   // ---------- Cart (on the phone) ----------
-  // Uploaded print files of cart lines that are thrown away are deleted from the
-  // server, unless an order still uses them (e.g. a printing job put back by Reorder).
+  // Delete unused print uploads when cart lines are dropped (PrintingScreen / Cart).
   const dropFiles = (items) => {
     const inOrders = new Set(orders.flatMap((o) => o.items.map((i) => i.filePath)));
     deletePrintFiles(items.map((i) => i.filePath).filter((p) => p && !inOrders.has(p)));
   };
 
-  // Returns 'other_store' if the cart already contains items from another store.
+  // Add item (or replace store); ProductDetails / StoreMenu / Printing → Cart.
   const addToCart = (storeId, item, { replace = false } = {}) => {
     if (!replace && cart.storeId && cart.storeId !== storeId && cart.items.length > 0) {
       return 'other_store';
@@ -244,24 +250,26 @@ export function AppProvider({ children }) {
     return 'ok';
   };
 
+  // Change line qty on CartScreen (qty ≤ 0 removes the line).
   const updateQty = (itemKey, delta) =>
     setCart((c) => {
       const items = c.items.map((i) => (i.key === itemKey ? { ...i, qty: i.qty + delta } : i)).filter((i) => i.qty > 0);
       return { storeId: items.length ? c.storeId : null, items };
     });
 
+  // Remove one cart line and its print file; CartScreen.
   const removeItem = (itemKey) => {
     dropFiles(cart.items.filter((i) => i.key === itemKey));
     updateQty(itemKey, -Infinity);
   };
+  // Empty the cart and drop unused print files; CartScreen.
   const clearCart = () => {
     dropFiles(cart.items);
     setCart(emptyCart());
   };
 
   // ---------- Orders (server functions) ----------
-  // Places the order on the server: checks and takes the stock, charges the wallet.
-  // Returns { order } or { error }.
+  // Place order (stock + pay); CheckoutScreen → OrderTrackingScreen.
   const placeOrder = async ({ store, building, room, slot, payment, locationNote = null, locationPhoto = null }) => {
     const { data, error } = await supabase.rpc('place_order', {
       p_store_id: store.id,
@@ -286,7 +294,7 @@ export function AppProvider({ children }) {
     return { order };
   };
 
-  // Rating after delivery (the only change a student can make to an order)
+  // Submit rating after delivery; OrderTrackingScreen.
   const updateOrder = async (id, { rating, comment }) => {
     const { data, error } = await supabase.rpc('rate_order', { p_order_id: id, p_rating: rating, p_comment: comment || '' });
     if (error) return errorMessage(error);
@@ -294,7 +302,7 @@ export function AppProvider({ children }) {
     return null;
   };
 
-  // Cancels an order the store has not confirmed yet ("Received"): stock back, wallet refunded
+  // Cancel unconfirmed order (refund + restock); OrderTrackingScreen.
   const cancelOrder = async (id) => {
     const { data, error } = await supabase.rpc('cancel_order', { p_order_id: id });
     if (error) {
@@ -308,8 +316,7 @@ export function AppProvider({ children }) {
     return null;
   };
 
-  // Copy the items of a previous order into the cart.
-  // Quantities are limited to what is still available; products that are out of stock are skipped.
+  // Copy a past order into the cart (stock-capped); OrdersScreen → Cart.
   const reorder = (order) => {
     const used = {}; // quantity already taken per product (an order can hold several variants)
     const items = [];
@@ -328,6 +335,7 @@ export function AppProvider({ children }) {
   };
 
   // ---------- Wallet ----------
+  // Add funds to CampusGo wallet; WalletScreen.
   const topUp = async (amount) => {
     const { error } = await supabase.rpc('top_up', { p_amount: amount });
     if (error) return errorMessage(error);
@@ -336,20 +344,24 @@ export function AppProvider({ children }) {
   };
 
   // ---------- Dummy Whish Money account (simulated, no real payment) ----------
-  // Each function returns an error message, or null when it worked.
+  // Shared Whish RPC helper used by WhishScreen actions.
   const runWhish = async (request, reloadWallet = false) => {
     const { error } = await request;
     if (error) return errorMessage(error);
     await Promise.all([loadWhish(), reloadWallet ? loadWallet() : null]);
     return null;
   };
+  // Link dummy Whish account; WhishScreen.
   const linkWhish = (phone, holderName) => runWhish(supabase.rpc('link_whish', { p_phone: phone, p_holder: holderName }));
+  // Unlink Whish account; WhishScreen.
   const unlinkWhish = () => runWhish(supabase.rpc('unlink_whish'));
+  // Add demo Whish balance; WhishScreen.
   const addWhishDemoFunds = () => runWhish(supabase.rpc('whish_add_demo_funds'));
-  // Moves money from Whish to the CampusGo wallet
+  // Move Whish money into CampusGo wallet; WhishScreen / WalletScreen.
   const topUpFromWhish = (amount) => runWhish(supabase.rpc('whish_top_up_wallet', { p_amount: amount }), true);
 
   // ---------- Saved locations ----------
+  // Save a delivery location; ProfileScreen / CheckoutScreen.
   const addLocation = async (loc) => {
     const { data, error } = await supabase
       .from('saved_locations')
@@ -361,6 +373,7 @@ export function AppProvider({ children }) {
     return null;
   };
 
+  // Delete a saved location; ProfileScreen.
   const removeLocation = async (id) => {
     setLocations((list) => list.filter((l) => l.id !== id));
     const { error } = await supabase.from('saved_locations').delete().eq('id', id);

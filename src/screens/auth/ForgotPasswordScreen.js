@@ -9,20 +9,17 @@ import { spacing } from '../../theme';
 import { EMAIL_DOMAIN } from './LoginScreen';
 import { rememberPasswordRequest } from '../../components/PasswordRequestStatus';
 
-/**
- * Forgot password. The account is identified by its e-mail, student/staff ID and phone
- * (no e-mail is sent: the demo addresses are not real inboxes).
- *  - students: the new password works right away
- *  - store teams and couriers: the request goes to the admin, who approves it
- */
+// Reset password via email + ID + phone (students apply now; staff/courier wait for admin)
 export default function ForgotPasswordScreen({ navigation }) {
   const styles = useStyles(makeStyles);
   const showDialog = useDialog();
   const [form, setForm] = useState({ email: '', studentId: '', phone: '', password: '', confirm: '' });
   const [errors, setErrors] = useState({});
   const [sending, setSending] = useState(false);
+  // Field updater for each FormInput on this reset form
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Calls forgot_password RPC: 'done' → sign in, else rememberPasswordRequest for Login status
   const onSubmit = async () => {
     const e = {};
     const email = form.email.trim().toLowerCase();
@@ -85,6 +82,7 @@ export default function ForgotPasswordScreen({ navigation }) {
   );
 }
 
+// Theme-aware styles for the forgot-password form card and errors
 const makeStyles = (colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },

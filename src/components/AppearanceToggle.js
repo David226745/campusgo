@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { radius, spacing } from '../theme';
 
-// Dark mode switch. The choice is saved with the account in Supabase.
+// Dark-mode switch saved on the account — ProfileScreen / StaffProfile / AdminSettings.
 export default function AppearanceToggle() {
   const { colors, dark } = useTheme();
   const { setDarkPreference } = useAuth();

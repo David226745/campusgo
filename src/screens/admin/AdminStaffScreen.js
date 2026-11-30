@@ -14,6 +14,7 @@ const ROLE_FILTERS = ['all', 'student', 'staff', 'store', 'courier', 'admin'];
 const ROLE_TONE = { admin: 'warning', staff: 'info', store: 'success', courier: 'success', student: 'neutral' };
 const ROLE_LABEL = { store: 'store team' };
 
+// Accounts and couriers list; +/row → AdminUserForm, trash deletes via Auth.
 export default function AdminStaffScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -190,6 +191,7 @@ export default function AdminStaffScreen({ navigation }) {
   );
 }
 
+// Half of the Accounts | Couriers segmented control.
 function SegmentButton({ label, icon, active, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

@@ -5,15 +5,14 @@ import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { useRevealOnFocus } from './KeyboardScroll';
 
-// Shorthand used by every component below
+// Theme colors + styles shorthand for the shared UI primitives below.
 function useUI() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   return { colors, styles };
 }
 
-// Pill-shaped button built with TouchableOpacity (dims when pressed).
-// `loading` shows a spinner and blocks taps (e.g. while an order is being placed).
+// Pill CTA button (optional spinner/icon) — forms, checkout, auth, dialogs.
 export function AppButton({ title, onPress, variant = 'primary', disabled, loading, icon, style }) {
   const { colors, styles } = useUI();
   const variants = {
@@ -47,8 +46,7 @@ export function AppButton({ title, onPress, variant = 'primary', disabled, loadi
   );
 }
 
-// Filled text field with an optional icon on the left.
-// Password fields (secureTextEntry) get an eye button to show or hide what is typed.
+// Labeled text field with optional icon / password eye — Login, SignUp, forms.
 export function FormInput({ label, error, style, icon, secureTextEntry, onFocus, onBlur, ...props }) {
   const { colors, styles } = useUI();
   const [hidden, setHidden] = useState(true);
@@ -93,6 +91,7 @@ export function FormInput({ label, error, style, icon, secureTextEntry, onFocus,
   );
 }
 
+// Selectable pill for options or filters — menus, checkout, RoomPicker, admin lists.
 export function Chip({ label, selected, onPress, disabled, sublabel, icon }) {
   const { colors, styles } = useUI();
   const textColor = selected ? colors.onPrimary : disabled ? colors.muted : colors.text;
@@ -115,7 +114,7 @@ export function Chip({ label, selected, onPress, disabled, sublabel, icon }) {
   );
 }
 
-// Small status pill with a colored dot
+// Colored status pill with a dot — OrdersScreen, OrderTicket, store menus, admin.
 export function Badge({ label, tone = 'neutral' }) {
   const { colors, styles } = useUI();
   const tones = {
@@ -134,6 +133,7 @@ export function Badge({ label, tone = 'neutral' }) {
   );
 }
 
+// Maps order status → Badge tone — OrdersScreen / OrderTicket.
 export function statusTone(status) {
   if (status === 'Delivered') return 'success';
   if (status === 'Cancelled') return 'danger';
@@ -141,11 +141,13 @@ export function statusTone(status) {
   return 'info';
 }
 
+// Elevated content panel — Cart, Checkout, auth forms, OrderTracking.
 export function Card({ children, style }) {
   const { styles } = useUI();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
+// Section heading with optional right slot — Profile, Wallet, admin screens.
 export function SectionTitle({ children, right }) {
   const { styles } = useUI();
   return (
@@ -156,7 +158,7 @@ export function SectionTitle({ children, right }) {
   );
 }
 
-// − value + control. `max` (optional) is the highest value allowed, e.g. the available quantity.
+// − / qty / + stepper — Cart, ProductDetails, QuickView, admin stock.
 export function QuantityStepper({ value, onChange, min = 1, max = Infinity }) {
   const { colors, styles } = useUI();
   const atMin = value <= min;
@@ -190,6 +192,7 @@ export function QuantityStepper({ value, onChange, min = 1, max = Infinity }) {
   );
 }
 
+// Centered empty placeholder for lists with no data — Orders, Cart, admin boards.
 export function EmptyState({ icon, title, message, children }) {
   const { colors, styles } = useUI();
   return (
@@ -204,6 +207,7 @@ export function EmptyState({ icon, title, message, children }) {
   );
 }
 
+// Label / value summary line — Cart totals, Checkout, OrderTracking.
 export function Row({ label, value, bold }) {
   const { styles } = useUI();
   return (
@@ -214,10 +218,7 @@ export function Row({ label, value, bold }) {
   );
 }
 
-/**
- * Placeholder block that gently pulses while content loads.
- * Give it the shape of what is coming (a card, a line of text...).
- */
+// Pulsing placeholder block while content loads — AppSkeleton and loading UIs.
 export function Skeleton({ style }) {
   const { styles } = useUI();
   const [pulse] = useState(() => new Animated.Value(0.5)); // created once
@@ -234,11 +235,7 @@ export function Skeleton({ style }) {
   return <Animated.View style={[styles.skeleton, style, { opacity: pulse }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
-/**
- * Image from the web with a fallback.
- * - shows an ActivityIndicator while the image loads
- * - if there is no uri or the image fails to load, shows the fallback (emoji or icon)
- */
+// Remote image with emoji/icon fallback while loading/failed — menus, cart, product cards.
 export function Photo({ uri, emoji, icon, tint, style, emojiSize = 34, resizeMode = 'cover' }) {
   const { colors, styles } = useUI();
   const [loading, setLoading] = useState(!!uri);

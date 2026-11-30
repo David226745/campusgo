@@ -7,7 +7,7 @@ import { errorMessage, supabase } from './supabase';
 
 const BUCKET = 'print-files';
 
-// Storage keys only accept simple characters: "Lab report (v2).pdf" -> "Lab_report_v2_.pdf"
+// Sanitizes filenames for Storage keys ("Lab report.pdf" → "Lab_report.pdf"); used by uploadPrintFile for PrintingScreen.
 export function safeFileName(name = 'document') {
   const clean = name
     .normalize('NFKD')
@@ -17,11 +17,7 @@ export function safeFileName(name = 'document') {
   return (clean || 'document').slice(-80);
 }
 
-/**
- * Uploads a file chosen with expo-document-picker.
- * file: { name, uri, mimeType, file? }  (file = the browser File object, on web)
- * Returns { path } or { error }.
- */
+// Uploads a document-picker file to the print-files bucket; used by PrintingScreen. Returns { path } or { error }.
 export async function uploadPrintFile(userId, file) {
   try {
     // web: the File object itself; phone: the file's bytes, read from its local address
@@ -45,7 +41,7 @@ function uploadError(e) {
   return `The file could not be uploaded. ${text}`;
 }
 
-// Opens a print file with a private link that works for 10 minutes. Returns an error message or null.
+// Opens a print file via a 10-min private signed URL; used by OpenFileButton on order tickets. Returns error message or null.
 export async function openPrintFile(path) {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 600);
   if (error) return errorMessage(error);
@@ -54,7 +50,7 @@ export async function openPrintFile(path) {
   return null;
 }
 
-// Deletes files that will not be printed (e.g. a printing job removed from the cart)
+// Deletes unused print files from Storage (e.g. printing job removed from cart); used by AppContext.
 export async function deletePrintFiles(paths) {
   const list = paths.filter(Boolean);
   if (!list.length) return;

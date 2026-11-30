@@ -11,17 +11,7 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 const WIDE = 700; // wider than this: centered window; narrower: bottom sheet
 
-/**
- * Quick view of a product, opened from a product list.
- * Shows the photo, price, description, options and quantity, and adds to the cart
- * with the same rules as the product page (useProductPurchase).
- * After adding, the quick view closes and an "Added to cart" popup offers to keep
- * browsing or to open the cart.
- * Closes with the X button, the Escape key / Android back button, or a tap outside.
- * On the web the Modal keeps keyboard focus inside the window while it is open.
- *
- * Props: productId (null = closed), onClose, onViewDetails(productId), onViewCart
- */
+// Product quick-add sheet/window from a menu list — StoreMenuScreen → cart or ProductDetails.
 export default function QuickViewModal({ productId, onClose, onViewDetails, onViewCart }) {
   const styles = useStyles(makeStyles);
   const { width } = useWindowDimensions();
@@ -53,6 +43,7 @@ export default function QuickViewModal({ productId, onClose, onViewDetails, onVi
   );
 }
 
+// Inner quick-view body: options, qty, add-to-cart (same rules as ProductDetails).
 function QuickViewContent({ product, store, wide, onClose, onViewDetails, onViewCart }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

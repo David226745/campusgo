@@ -10,8 +10,7 @@ import { campusToday } from '../../utils/time';
 import { dayLabel, monthLabel, monthStart, shiftDay, shiftMonth, shortDayLabel } from '../../utils/revenue';
 import { radius, shadow, spacing } from '../../theme';
 
-// Admin revenue report. The totals are computed on the server (admin_revenue_day /
-// admin_revenue_month, admins only). Only delivered orders count; days are campus days.
+// Day/month revenue from delivered orders (admin_revenue_* RPCs); month rows drill into a day.
 export default function AdminRevenueScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

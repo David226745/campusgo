@@ -7,11 +7,7 @@ import { EmptyState } from './UI';
 import OrderTicket from './OrderTicket';
 import { radius, spacing } from '../theme';
 
-/**
- * Order board with tabs (segmented control) on top.
- * tabs: [{ key, label, icon, filter(order), empty }]
- * ticketProps(order): { actions, note } passed to each OrderTicket
- */
+// Tabbed order list with pull-to-refresh — AdminOrders / StoreOrders / CourierOrders.
 export default function OrderBoard({ tabs, ticketProps, header }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

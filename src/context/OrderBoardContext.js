@@ -12,7 +12,7 @@ const POLL_MS = 15000; // full reload, in case a live update was missed
 const MAX_ORDERS = 200;
 const chime = require('../../assets/sounds/new-order.wav');
 
-// Orders waiting for this person to act. A new one rings the bell.
+// True if this role must act on the order (store approve / courier claim).
 export function needsAction(order, role) {
   if (role === 'courier') return order.status === 'Ready' && !order.courierId;
   return order.status === 'Received'; // store team and admin: new orders to approve
@@ -25,6 +25,7 @@ const OrderBoardContext = createContext(null);
  * Supabase only sends each account the orders it may see (Row Level Security):
  * admin = every order, store team = its stores' orders, courier = ready orders + own deliveries.
  */
+// Live dispatch board for AdminOrders / StoreOrders / CourierOrders.
 export function OrderBoardProvider({ children }) {
   const { user } = useAuth();
   const role = roleOf(user);
@@ -48,6 +49,7 @@ export function OrderBoardProvider({ children }) {
   const orders = useMemo(() => (board.key === boardKey ? board.orders : []), [board, boardKey]);
   const loading = !!boardKey && board.key !== boardKey;
 
+  // Play chime + vibrate for new waiting orders on staff boards.
   const ring = useCallback(() => {
     try {
       player.seekTo(0);
@@ -58,6 +60,7 @@ export function OrderBoardProvider({ children }) {
     if (Platform.OS !== 'web') Vibration.vibrate([0, 250, 150, 250]);
   }, [player]);
 
+  // Fetch board orders, filter by role, alert on new work.
   const load = useCallback(async () => {
     const rows = check(await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(MAX_ORDERS));
     // a store team member or courier may also have placed orders as a customer: keep only their work
@@ -108,7 +111,7 @@ export function OrderBoardProvider({ children }) {
     };
   }, [boardKey, load]);
 
-  // Runs a workflow step on the server; returns an error message, or null
+  // Run store/courier workflow RPC; updates board row on success.
   const act = useCallback(
     async (fn, orderId, action) => {
       const { data, error: err } = await supabase.rpc(fn, { p_order_id: orderId, p_action: action });

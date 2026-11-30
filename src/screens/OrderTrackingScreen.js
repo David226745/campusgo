@@ -15,6 +15,7 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 
 const STEP_ICONS = ['receipt', 'restaurant', 'bag-check', 'person', 'bicycle', 'checkmark-done'];
 
+// Live order status, timeline, cancel, and rating — opened from OrdersScreen.
 export default function OrderTrackingScreen({ route }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -225,7 +226,7 @@ export default function OrderTrackingScreen({ route }) {
   );
 }
 
-// Tappable when onPress is given (e.g. call the courier)
+// Courier / ETA / place / payment tile (tappable to call) — OrderTrackingScreen header.
 function InfoTile({ icon, label, value, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -243,6 +244,7 @@ function InfoTile({ icon, label, value, onPress }) {
   );
 }
 
+// 1–5 star picker for post-delivery rating — OrderTrackingScreen rating card.
 function Stars({ value, onChange }) {
   const { colors } = useTheme();
   return (

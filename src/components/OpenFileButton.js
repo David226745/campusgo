@@ -6,8 +6,7 @@ import { useDialog } from '../context/DialogContext';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { radius } from '../theme';
 
-// Small pill that opens an uploaded file with a private link (valid 10 minutes):
-// the file of a printing job, or (opener = openLocationPhoto) the photo of a delivery place
+// Opens a print file or delivery-place photo via short-lived private link — OrderTicket / OrderTrackingScreen.
 export default function OpenFileButton({ path, label = 'Open file', icon = 'open-outline', opener = openPrintFile }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

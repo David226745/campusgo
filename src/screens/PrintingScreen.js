@@ -26,10 +26,10 @@ const FILE_TYPES = [
 ];
 const MAX_FILE_MB = 25;
 
-// "2.4 MB", "830 KB"
+// Formats byte size for the chosen print file row (“2.4 MB”, “830 KB”).
 const fileSize = (bytes) => (!bytes ? '' : bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-// Icon that matches the kind of file
+// Ionicons name for PDF / Word / PPT / image in the document step.
 function fileIcon(name = '') {
   const ext = name.split('.').pop().toLowerCase();
   if (ext === 'pdf') return 'document-text';
@@ -39,6 +39,7 @@ function fileIcon(name = '') {
   return 'document-attach';
 }
 
+// Print Office flow (Print tab): file + options → cart (or Cart tab after add).
 export default function PrintingScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -71,7 +72,7 @@ export default function PrintingScreen({ navigation }) {
   // Pages already in the cart from other print jobs (max 200 pages per order)
   const pagesInCart = cart.storeId === 'printing' ? cart.items.reduce((s, i) => s + (i.printPages || 0), 0) : 0;
 
-  // Opens the phone's (or computer's) file picker
+  // DocumentPicker for the print job; PDFs get page count via countPdfPages.
   const chooseFile = async () => {
     const result = await DocumentPicker.getDocumentAsync({ type: FILE_TYPES, multiple: false, copyToCacheDirectory: true });
     if (result.canceled || !result.assets?.length) return;
@@ -100,12 +101,14 @@ export default function PrintingScreen({ navigation }) {
     }
   };
 
+  // Clears the selected file and page fields in the Document step.
   const removeFile = () => {
     setFile(null);
     setDetectedPages(0);
     setPages('');
   };
 
+  // Validates file, pages, copies, and max printed pages (incl. cart).
   const validate = () => {
     const e = {};
     if (!file) e.file = 'Choose the file to print.';
@@ -118,6 +121,7 @@ export default function PrintingScreen({ navigation }) {
     return Object.keys(e).length === 0;
   };
 
+  // Uploads file, addToCart as print job; may replace other-store cart first.
   const add = async (replace) => {
     // One store per cart: ask first, before uploading anything
     if (!replace && cart.storeId && cart.storeId !== 'printing' && cart.items.length > 0) {
@@ -166,6 +170,7 @@ export default function PrintingScreen({ navigation }) {
     ], 'cart-outline');
   };
 
+  // “Add to cart” button: validate then add(false) → Cart dialog.
   const onAdd = () => {
     if (validate()) add(false);
   };
@@ -271,6 +276,7 @@ export default function PrintingScreen({ navigation }) {
   );
 }
 
+// One line in the live print price summary (step 3).
 function PriceRow({ label, value }) {
   const styles = useStyles(makeStyles);
   return (

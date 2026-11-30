@@ -70,8 +70,7 @@ const AdminRevenueStack = createNativeStackNavigator();
 const StaffOrdersStack = createNativeStackNavigator();
 const StaffProfileStack = createNativeStackNavigator();
 
-// Every stack uses our own header (AppHeader), which shows a back arrow
-// whenever there is a previous screen to go back to.
+// Shared AppHeader + centered content for every stack screen
 function useStackOptions() {
   const { colors } = useTheme();
   return useMemo(
@@ -84,7 +83,7 @@ function useStackOptions() {
   );
 }
 
-// Bottom tab icons are filled when focused and outlined otherwise.
+// Tab bar colors/icons (Ionicons filled when focused)
 function useTabOptions(icons) {
   const { colors } = useTheme();
   return ({ route }) => ({
@@ -101,6 +100,7 @@ function useTabOptions(icons) {
 
 // ---------------- Student / staff app ----------------
 
+// Student home stack: Home → StoreMenu → ProductDetails
 function HomeStackScreen() {
   const options = useStackOptions();
   return (
@@ -112,6 +112,7 @@ function HomeStackScreen() {
   );
 }
 
+// Student print tab → Printing
 function PrintStackScreen() {
   const options = useStackOptions();
   return (
@@ -121,6 +122,7 @@ function PrintStackScreen() {
   );
 }
 
+// Student cart stack: Cart → Checkout
 function CartStackScreen() {
   const options = useStackOptions();
   return (
@@ -131,6 +133,7 @@ function CartStackScreen() {
   );
 }
 
+// Student orders list → Orders
 function OrdersStackScreen() {
   const options = useStackOptions();
   return (
@@ -140,6 +143,7 @@ function OrdersStackScreen() {
   );
 }
 
+// Student profile stack: Profile → Wallet → Whish → EditProfile
 function ProfileStackScreen() {
   const options = useStackOptions();
   return (
@@ -154,6 +158,7 @@ function ProfileStackScreen() {
 
 const USER_TAB_ICONS = { HomeTab: 'storefront', PrintTab: 'print', CartTab: 'cart', OrdersTab: 'receipt', ProfileTab: 'person' };
 
+// Student tabs: Home, Print, Cart, Orders, Profile
 function MainTabs() {
   const { cartCount } = useApp();
   const { colors } = useTheme();
@@ -179,6 +184,7 @@ function MainTabs() {
 
 // ---------------- Admin panel ----------------
 
+// Admin stores stack: Stores → form/products/product form
 function AdminStoresStackScreen() {
   const options = useStackOptions();
   return (
@@ -191,6 +197,7 @@ function AdminStoresStackScreen() {
   );
 }
 
+// Admin staff stack: Staff → user form
 function AdminStaffStackScreen() {
   const options = useStackOptions();
   return (
@@ -201,6 +208,7 @@ function AdminStaffStackScreen() {
   );
 }
 
+// Admin settings stack: Settings → Password resets
 function AdminSettingsStackScreen() {
   const options = useStackOptions();
   return (
@@ -211,6 +219,7 @@ function AdminSettingsStackScreen() {
   );
 }
 
+// Admin live orders → AdminOrders
 function AdminOrdersStackScreen() {
   const options = useStackOptions();
   return (
@@ -220,6 +229,7 @@ function AdminOrdersStackScreen() {
   );
 }
 
+// Admin revenue overview → AdminRevenue
 function AdminRevenueStackScreen() {
   const options = useStackOptions();
   return (
@@ -229,7 +239,7 @@ function AdminRevenueStackScreen() {
   );
 }
 
-// Red number on a tab: orders waiting for this person (new orders, or ready orders for couriers)
+// Badge for waiting orders (admin / store / courier tabs)
 function useWaitingBadge() {
   const { waitingCount } = useOrderBoard();
   const { colors } = useTheme();
@@ -241,6 +251,7 @@ function useWaitingBadge() {
 
 const ADMIN_TAB_ICONS = { OrdersAdminTab: 'receipt', RevenueAdminTab: 'bar-chart', StoresAdminTab: 'storefront', StaffAdminTab: 'people', SettingsAdminTab: 'settings' };
 
+// Admin tabs: Orders, Revenue, Stores, Staff, Settings
 function AdminTabs() {
   const tabOptions = useTabOptions(ADMIN_TAB_ICONS);
   const badge = useWaitingBadge();
@@ -267,6 +278,7 @@ function AdminTabs() {
 
 // ---------------- Store teams and couriers ----------------
 
+// Store/courier orders → StoreOrders or CourierOrders by role
 function StaffOrdersStackScreen() {
   const options = useStackOptions();
   const { user } = useAuth();
@@ -280,6 +292,7 @@ function StaffOrdersStackScreen() {
   );
 }
 
+// Store/courier profile → StaffProfile
 function StaffProfileStackScreen() {
   const options = useStackOptions();
   return (
@@ -291,6 +304,7 @@ function StaffProfileStackScreen() {
 
 const STAFF_TAB_ICONS = { OrdersStaffTab: 'receipt', ProfileStaffTab: 'person' };
 
+// Store/courier tabs: Orders + Profile
 function StaffTabs() {
   const tabOptions = useTabOptions(STAFF_TAB_ICONS);
   const badge = useWaitingBadge();
@@ -304,6 +318,7 @@ function StaffTabs() {
 
 // ---------------- Root ----------------
 
+// Root: splash/skeleton, then Login/Admin/Staff/Main by role
 function RootNavigator() {
   const { user, loading } = useAuth();
   const { loaded } = useApp();
@@ -365,6 +380,7 @@ function RootNavigator() {
   );
 }
 
+// Theme-aware NavigationContainer wrapping RootNavigator
 function ThemedApp() {
   const { colors, dark } = useTheme();
   const base = dark ? DarkTheme : DefaultTheme;
@@ -382,6 +398,7 @@ function ThemedApp() {
   );
 }
 
+// App entry: providers → ThemedApp (theme, auth, catalog, cart, orders)
 export default function App() {
   return (
     <SafeAreaProvider>

@@ -7,6 +7,7 @@ import { AppButton, Card, Chip, FormInput, Photo } from '../../components/UI';
 import { money } from '../../utils/helpers';
 import { radius, spacing } from '../../theme';
 
+// Create/edit a product for a store (from AdminProducts); validates, saveProduct, then goBack.
 export default function AdminProductFormScreen({ route, navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

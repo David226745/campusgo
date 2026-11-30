@@ -5,13 +5,7 @@ import { Skeleton } from './UI';
 import { radius, spacing } from '../theme';
 import { useStyles } from '../context/ThemeContext';
 
-/**
- * Shown once right after signing in, while the account's data (orders, wallet,
- * cart...) is downloaded. It has the shape of the screen that is coming:
- * blue header, content blocks and the bottom tab bar.
- *   variant 'home' -> student home (hero, two tiles, search, store cards)
- *   variant 'list' -> admin and staff (a list of cards)
- */
+// Loading shell shaped like home or staff tabs while account data loads — post-login boot.
 export default function AppSkeleton({ variant = 'home', tabs = 5 }) {
   const styles = useStyles(makeStyles);
   return (

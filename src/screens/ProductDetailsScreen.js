@@ -9,6 +9,7 @@ import { useDialog } from '../context/DialogContext';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles } from '../context/ThemeContext';
 
+// Full product page (from StoreMenu/quick view); add-to-cart → Cart or back.
 export default function ProductDetailsScreen({ route, navigation }) {
   const showDialog = useDialog();
   const styles = useStyles(makeStyles);
@@ -32,6 +33,7 @@ export default function ProductDetailsScreen({ route, navigation }) {
   }
   const { selected, toggle, unitPrice, open, stock, inCart, remaining, chosen, canAdd, setQty } = buy;
 
+  // Adds via useProductPurchase, then dialog: go back or open Cart.
   const onAdd = () =>
     buy.add((count) =>
       showDialog(

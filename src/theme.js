@@ -68,5 +68,5 @@ export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
-// Soft drop shadow used by cards and floating buttons
+/** Soft card/button shadow. Linked to UI cards and floating CartButton. */
 export const shadow = (colors) => ({ boxShadow: `0px 6px 16px ${colors.shadow}` });

@@ -14,15 +14,16 @@ import { useStyles, useTheme } from '../context/ThemeContext';
 // Color of the Whish Money card (a dummy account: no real money, no real Whish connection)
 export const WHISH_RED = '#D7193F';
 
-// "71123456" -> "•••• 3456"
+// Masks phone to last 4 digits on the Whish card — LinkedAccount.
 const maskPhone = (phone) => `•••• ${phone.slice(-4)}`;
 
+// Routes to link form or linked account — Profile / Wallet → Whish.
 export default function WhishScreen({ navigation }) {
   const { whish } = useApp();
   return whish ? <LinkedAccount whish={whish} navigation={navigation} /> : <LinkForm />;
 }
 
-// ---------- not linked yet: phone + name, then a code "sent by SMS" (shown on screen) ----------
+// Phone + name + simulated SMS code to link demo Whish — WhishScreen when unlinked.
 function LinkForm() {
   const styles = useStyles(makeStyles);
   const showDialog = useDialog();
@@ -35,6 +36,7 @@ function LinkForm() {
   const [errors, setErrors] = useState({});
   const [linking, setLinking] = useState(false);
 
+  // Simulates SMS verification code — LinkedAccount via linkWhish after check.
   const sendCode = () => {
     const e = {};
     if (!/^(\+961)?\d{8}$/.test(phone.replace(/\s/g, ''))) e.phone = 'Enter a valid Lebanese phone number (8 digits).';
@@ -47,6 +49,7 @@ function LinkForm() {
     showDialog('Whish (simulated SMS)', `Your Whish verification code is ${newCode}.`, [{ text: 'OK' }], 'chatbubble-ellipses-outline');
   };
 
+  // Confirms code then calls AppContext.linkWhish — Wallet / Checkout payments.
   const onLink = async () => {
     if (code.trim() !== sentCode) {
       setErrors({ code: 'Wrong code. Check the code you received.' });
@@ -112,7 +115,7 @@ function LinkForm() {
   );
 }
 
-// ---------- linked: balance, demo money, top-up shortcut, unlink, transactions ----------
+// Linked Whish balance, demo funds, wallet shortcut, unlink — WhishScreen when linked.
 function LinkedAccount({ whish, navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -120,6 +123,7 @@ function LinkedAccount({ whish, navigation }) {
   const { addWhishDemoFunds, unlinkWhish } = useApp();
   const [adding, setAdding] = useState(false);
 
+  // Adds demo Whish balance via AppContext.addWhishDemoFunds — Checkout payments.
   const onAddFunds = async () => {
     setAdding(true);
     const err = await addWhishDemoFunds();
@@ -127,6 +131,7 @@ function LinkedAccount({ whish, navigation }) {
     if (err) showDialog('Whish', err);
   };
 
+  // Confirms then AppContext.unlinkWhish — returns to LinkForm.
   const onUnlink = () =>
     showDialog('Unlink Whish?', 'Your demo Whish account and its history will be removed. Your CampusGo wallet is not changed.', [
       { text: 'Cancel', style: 'cancel' },

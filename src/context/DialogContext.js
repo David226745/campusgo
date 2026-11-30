@@ -9,16 +9,19 @@ import { radius, spacing } from '../theme';
 const DialogContext = createContext(null);
 export const useDialog = () => useContext(DialogContext);
 
+// Queued in-app confirm/alert modals used across screens (logout, checkout, etc.).
 export function DialogProvider({ children }) {
   const { colors } = useTheme();
   const [queue, setQueue] = useState([]);
   const handled = useRef(null);
+  // Enqueue a titled dialog with buttons; screens call showDialog(...).
   const showDialog = useCallback((title, message, buttons = [{ text: 'OK' }], icon) => {
     Keyboard.dismiss();
     setQueue((items) => [...items, { title, message, buttons, icon }]);
   }, []);
   const dialog = queue[0];
   const destructive = dialog?.buttons.some((button) => button.style === 'destructive');
+  // Close current dialog and run its button handler.
   const dismiss = (button) => {
     if (!dialog || handled.current === dialog) return;
     handled.current = dialog;

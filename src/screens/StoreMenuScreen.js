@@ -10,6 +10,7 @@ import { money } from '../utils/helpers';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
+// Store menu from Home (storeId); quick view → ProductDetails or Cart.
 export default function StoreMenuScreen({ route, navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -91,6 +92,7 @@ export default function StoreMenuScreen({ route, navigation }) {
     </View>
   );
 
+  // Category section with product grid; card press opens QuickViewModal.
   const renderSection = ({ item: section }) => (
     <View>
       <Text style={styles.section}>{section.title}</Text>
@@ -136,8 +138,7 @@ export default function StoreMenuScreen({ route, navigation }) {
   );
 }
 
-// Child component: receives the product and what to do on press through props.
-// Tapping the card or its + button opens the quick view.
+// Product tile in the menu grid; press opens quick view (then ProductDetails/Cart).
 function ProductCard({ product, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

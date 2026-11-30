@@ -8,11 +8,7 @@ import { formatDate } from '../../utils/time';
 import { radius, shadow, spacing } from '../../theme';
 import { useStyles, useTheme } from '../../context/ThemeContext';
 
-/**
- * Admin: password resets.
- *  - requests from store teams and couriers, to approve or reject
- *  - history of every reset (who, when, and the new password, as asked for the demo)
- */
+// Approve/reject store & courier password requests; history shows every reset (demo passwords).
 export default function AdminPasswordResetsScreen() {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -41,6 +37,7 @@ export default function AdminPasswordResetsScreen() {
       ]
     );
 
+  // One reset card: identity, status, password, optional Approve/Reject.
   const Row = ({ r, actions }) => (
     <View style={styles.card}>
       <View style={styles.top}>

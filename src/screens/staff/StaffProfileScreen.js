@@ -11,7 +11,7 @@ import { useDialog } from '../../context/DialogContext';
 import { AppButton, Chip, SectionTitle } from '../../components/UI';
 import { radius, shadow, spacing } from '../../theme';
 
-// Profile tab of store teams and couriers
+// Staff profile: role stats, courier delivery zones, notification test, appearance, logout
 export default function StaffProfileScreen() {
   const showDialog = useDialog();
   const { colors } = useTheme();
@@ -20,12 +20,13 @@ export default function StaffProfileScreen() {
   const { teams, buildings } = useCatalog();
   const zones = user.duty?.zones || []; // courier: buildings they deliver to (empty = all)
 
-  // Tap a building to add it to / remove it from the delivery area (saved right away)
+  // Toggle a building in the courier's delivery area (saved via setMyDeliveryZones)
   const toggleZone = async (id) => {
     const next = zones.includes(id) ? zones.filter((z) => z !== id) : [...zones, id].sort();
     const err = await setMyDeliveryZones(next);
     if (err) showDialog('Delivery area', err);
   };
+  // Clear zone filter so the courier gets ready orders for every building
   const allZones = async () => {
     const err = await setMyDeliveryZones([]);
     if (err) showDialog('Delivery area', err);
@@ -46,6 +47,7 @@ export default function StaffProfileScreen() {
         { icon: 'flame', label: 'To prepare', value: orders.filter((o) => o.status === 'Received' || o.status === 'Confirmed').length },
       ];
 
+  // Confirm dialog, then AuthContext.logout
   const onLogout = () =>
     showDialog('Log out', 'Do you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -111,6 +113,7 @@ export default function StaffProfileScreen() {
   );
 }
 
+// Theme-aware styles for the staff profile header, today stats, and zone chips
 const makeStyles = (colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },

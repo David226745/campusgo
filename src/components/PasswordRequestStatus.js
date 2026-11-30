@@ -7,11 +7,11 @@ import { supabase } from '../lib/supabase';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { radius, spacing } from '../theme';
 
-// Password requests sent from this phone (store teams and couriers, see ForgotPasswordScreen),
-// remembered so the Login and Sign-up pages can show the admin's answer.
+// AsyncStorage key for password-reset requests started on this device (ForgotPasswordScreen).
 const KEY = 'campusgo.passwordRequests';
 const CHECK_MS = 15000;
 
+// Loads remembered password-reset requests — PasswordRequestStatus / rememberPasswordRequest.
 async function readRequests() {
   try {
     return JSON.parse((await AsyncStorage.getItem(KEY)) || '[]');
@@ -19,6 +19,7 @@ async function readRequests() {
     return [];
   }
 }
+// Persists remembered password-reset requests — PasswordRequestStatus dismiss/refresh.
 async function writeRequests(list) {
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(list));
@@ -27,16 +28,13 @@ async function writeRequests(list) {
   }
 }
 
-// Called after a request is sent: { id, email }
+// Remembers a sent password-reset request locally — ForgotPasswordScreen → Login/SignUp banners.
 export async function rememberPasswordRequest(request) {
   const list = (await readRequests()).filter((r) => r.email !== request.email); // one per account
   await writeRequests([...list, request]);
 }
 
-/**
- * Banner with the answer of the admin to a password request:
- * waiting / approved (sign in with the new password) / rejected (the old password still works).
- */
+// Banner of admin answers to password-reset requests — LoginScreen / SignUpScreen.
 export default function PasswordRequestStatus() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

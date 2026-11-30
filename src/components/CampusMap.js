@@ -9,12 +9,7 @@ import { radius } from '../theme';
 const MAP = require('../../assets/campus-map.webp');
 const MAP_RATIO = 1584 / 1358;
 
-/**
- * Tap areas on the map, in % of the image (left, top, width, height), and the point
- * where the check mark is drawn when the building is selected.
- * Listed from back to front: a later area wins where two areas overlap.
- * Only the buildings that exist in the catalog can be tapped.
- */
+// Hit boxes (% of map) + pin points for tappable buildings — CampusMap (Checkout / Profile).
 const AREAS = [
   { id: 'GF', left: 40.5, top: 37, width: 58, height: 38, pin: [71.5, 54.5] }, // the sports field
   { id: 'H', left: 31, top: 81.5, width: 69, height: 18.5, pin: [46.7, 95] },
@@ -26,10 +21,7 @@ const AREAS = [
   { id: 'B', left: 28.5, top: 28, width: 26, height: 13.5, pin: [40.4, 31.8] },
 ];
 
-/**
- * Campus map: tap a building to choose it.
- * value: selected building id; onChange(buildingId)
- */
+// Tap a campus building on the map to select it — CheckoutScreen / ProfileScreen.
 export default function CampusMap({ value, onChange }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);

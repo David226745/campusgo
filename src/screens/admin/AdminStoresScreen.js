@@ -9,6 +9,7 @@ import { isStoreOpen, OPEN_MODES, storeHoursLabel } from '../../utils/time';
 import { useDialog } from '../../context/DialogContext';
 import { radius, shadow, spacing } from '../../theme';
 
+// Lists campus stores; + → AdminStoreForm, card actions → products / edit / delete.
 export default function AdminStoresScreen({ navigation }) {
   const showDialog = useDialog();
   const styles = useStyles(makeStyles);
@@ -74,7 +75,7 @@ export default function AdminStoresScreen({ navigation }) {
   );
 }
 
-// Small pill action used in the store cards
+// Pill action on a store card (Products / Edit / Delete).
 function Action({ icon, label, onPress, danger }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
