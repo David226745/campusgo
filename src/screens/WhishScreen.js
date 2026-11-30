@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -120,8 +120,16 @@ function LinkedAccount({ whish, navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const showDialog = useDialog();
-  const { addWhishDemoFunds, unlinkWhish } = useApp();
+  const { addWhishDemoFunds, unlinkWhish, reloadWhish } = useApp();
   const [adding, setAdding] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Pull-to-refresh: Whish balance + transactions from AppContext.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await reloadWhish().catch(() => {});
+    setRefreshing(false);
+  };
 
   // Adds demo Whish balance via AppContext.addWhishDemoFunds — Checkout payments.
   const onAddFunds = async () => {
@@ -179,6 +187,7 @@ function LinkedAccount({ whish, navigation }) {
       data={whish.transactions}
       keyExtractor={(t) => String(t.id)}
       ListHeaderComponent={header}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListEmptyComponent={<EmptyState icon="swap-vertical-outline" title="No transactions yet" />}
       ListFooterComponent={
         <AppButton title="Unlink Whish account" variant="danger" icon="unlink-outline" onPress={onUnlink} style={{ marginTop: spacing.xl }} />

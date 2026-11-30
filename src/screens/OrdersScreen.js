@@ -22,10 +22,10 @@ export default function OrdersScreen({ navigation }) {
   const { orders, cart, reorder, reloadOrders } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
-  // Pull-to-refresh: reloads orders from AppContext.
+  // Pull-to-refresh: orders + catalog (stock for reorder).
   const onRefresh = async () => {
     setRefreshing(true);
-    await reloadOrders();
+    await Promise.all([reloadOrders().catch(() => {}), catalog.refresh()]);
     setRefreshing(false);
   };
   const [storeFilter, setStoreFilter] = useState('all');

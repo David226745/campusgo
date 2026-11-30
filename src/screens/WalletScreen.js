@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,12 +17,20 @@ export default function WalletScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { wallet, topUp, whish, topUpFromWhish } = useApp();
+  const { wallet, topUp, whish, topUpFromWhish, reloadWallet, reloadWhish } = useApp();
   const { user } = useAuth();
   const [amount, setAmount] = useState(10);
   const [source, setSource] = useState(whish ? 'whish' : 'card'); // where the money comes from
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const fromWhish = source === 'whish' && !!whish;
+
+  // Pull-to-refresh: wallet + Whish balances from AppContext.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([reloadWallet().catch(() => {}), reloadWhish().catch(() => {})]);
+    setRefreshing(false);
+  };
 
   const spent = wallet.transactions.filter((t) => t.type === 'debit').reduce((s, t) => s + t.amount, 0);
 
@@ -119,6 +127,7 @@ export default function WalletScreen({ navigation }) {
       data={wallet.transactions}
       keyExtractor={(t) => t.id}
       ListHeaderComponent={header}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListEmptyComponent={<EmptyState icon="swap-vertical-outline" title="No transactions yet" message="Top-ups, payments and refunds will appear here." />}
       renderItem={({ item }) => {
         const credit = item.type === 'credit';
