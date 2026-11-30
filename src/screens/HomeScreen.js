@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, ImageBackground, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, ImageBackground, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
@@ -20,10 +20,19 @@ export default function HomeScreen({ navigation }) {
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
   const { user } = useAuth();
-  const { wallet } = useApp();
+  const { wallet, reloadWallet } = useApp();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [now, setNow] = useState(getNow());
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Pull-to-refresh: catalog (stores/stock) + wallet tile balance.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    setNow(getNow());
+    await Promise.all([catalog.refresh(), reloadWallet().catch(() => {})]);
+    setRefreshing(false);
+  };
 
   // Refresh open/closed badges every 30 seconds
   useEffect(() => {
@@ -161,6 +170,7 @@ export default function HomeScreen({ navigation }) {
       renderItem={renderStore}
       ListHeaderComponent={header}
       keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListEmptyComponent={
         catalog.loadError && !catalog.stores.length ? (
           // Supabase could not be reached: nothing is stored on the phone, so explain and retry

@@ -20,15 +20,18 @@ export default function AdminRevenueScreen() {
   const [month, setMonth] = useState(monthStart(today));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async ({ soft = false } = {}) => {
+    if (soft) setRefreshing(true);
+    else setLoading(true);
     const { data: result, error: err } =
       mode === 'day'
         ? await supabase.rpc('admin_revenue_day', { p_day: day })
         : await supabase.rpc('admin_revenue_month', { p_month: month });
-    setLoading(false);
+    if (soft) setRefreshing(false);
+    else setLoading(false);
     if (err) {
       setError(errorMessage(err));
       return;
@@ -72,7 +75,7 @@ export default function AdminRevenueScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load({ soft: true })} tintColor={colors.primary} colors={[colors.primary]} />}
     >
       {/* Day / Month switch */}
       <View style={styles.switch}>

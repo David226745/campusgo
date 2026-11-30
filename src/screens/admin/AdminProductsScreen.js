@@ -1,5 +1,5 @@
-import React, { useLayoutEffect } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useLayoutEffect, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { stockOf, useCatalog } from '../../context/CatalogContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
@@ -14,8 +14,16 @@ export default function AdminProductsScreen({ route, navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { products, getStore, deleteProduct, setStock } = useCatalog();
+  const { products, getStore, deleteProduct, setStock, refresh } = useCatalog();
   const store = getStore(route.params.storeId);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Pull-to-refresh: product list + stock from CatalogContext.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -85,6 +93,7 @@ export default function AdminProductsScreen({ route, navigation }) {
       data={list}
       keyExtractor={(p) => p.id}
       renderItem={renderItem}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListHeaderComponent={<Text style={styles.hint}>{list.length} product(s). Use − and + to change the available quantity.</Text>}
       ListEmptyComponent={<EmptyState icon="fast-food-outline" title="No products yet" message="Tap + to add the first product." />}
     />

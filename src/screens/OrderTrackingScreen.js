@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Photo, Row } from '../components/UI';
@@ -21,11 +21,19 @@ export default function OrderTrackingScreen({ route }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   // Status changes (store, then courier) arrive live through AppContext
-  const { orders, cancelOrder, updateOrder } = useApp();
+  const { orders, cancelOrder, updateOrder, reloadOrders } = useApp();
   const order = orders.find((o) => o.id === route.params.orderId);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const keyboardHeight = useKeyboardHeight(); // room to scroll the comment box above the keyboard
+
+  // Pull-to-refresh: latest status from AppContext (also updated live).
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await reloadOrders().catch(() => {});
+    setRefreshing(false);
+  };
 
   if (!order) return null;
 
@@ -209,6 +217,7 @@ export default function OrderTrackingScreen({ route }) {
       ListHeaderComponent={header}
       ListFooterComponent={footer}
       keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       renderItem={({ item }) => (
         <View style={styles.item}>
           <Photo uri={item.image} emoji={item.emoji} emojiSize={22} style={styles.itemImage} />

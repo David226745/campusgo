@@ -1,5 +1,5 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AppearanceToggle from '../../components/AppearanceToggle';
 import DbStatus from '../../components/DbStatus';
@@ -16,8 +16,9 @@ export default function StaffProfileScreen() {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { user, logout, setMyDeliveryZones } = useAuth();
-  const { teams, buildings } = useCatalog();
+  const { user, logout, setMyDeliveryZones, reloadProfile } = useAuth();
+  const { teams, buildings, refresh: refreshCatalog } = useCatalog();
+  const [refreshing, setRefreshing] = useState(false);
   const zones = user.duty?.zones || []; // courier: buildings they deliver to (empty = all)
 
   // Toggle a building in the courier's delivery area (saved via setMyDeliveryZones)
@@ -31,9 +32,20 @@ export default function StaffProfileScreen() {
     const err = await setMyDeliveryZones([]);
     if (err) showDialog('Delivery area', err);
   };
-  const { orders, ring } = useOrderBoard();
+  const { orders, ring, refresh: refreshOrders } = useOrderBoard();
   const courier = roleOf(user) === 'courier';
   const team = teams.find((t) => t.id === user.duty?.team);
+
+  // Pull-to-refresh: profile, today stats, catalog buildings/teams.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      Promise.resolve(reloadProfile()).catch(() => {}),
+      refreshOrders().catch(() => {}),
+      refreshCatalog(),
+    ]);
+    setRefreshing(false);
+  };
 
   const today = new Date().toDateString();
   const doneToday = orders.filter((o) => o.status === 'Delivered' && new Date(o.statusTimes?.Delivered || o.createdAt).toDateString() === today);
@@ -55,7 +67,11 @@ export default function StaffProfileScreen() {
     ]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+    >
       <View style={styles.profile}>
         <View style={styles.avatar}>
           <Ionicons name={courier ? 'bicycle' : team?.icon || 'storefront'} size={30} color={colors.secondary} />
