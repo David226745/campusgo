@@ -10,6 +10,8 @@ import { money } from '../utils/helpers';
 import { radius, shadow, spacing } from '../theme';
 import { useStyles, useTheme } from '../context/ThemeContext';
 
+const CAMPUS_BG = require('../../assets/campus-map.webp');
+
 const CATEGORY_ICONS = { All: 'apps', Food: 'restaurant', Drinks: 'cafe', Stationery: 'book' };
 
 // Browses campus stores (search/category); taps open StoreMenu, wallet tile → Wallet.
@@ -48,7 +50,7 @@ export default function HomeScreen({ navigation }) {
   const header = (
     <View>
       {/* Hero: text drawn on top of a photo with ImageBackground */}
-      <ImageBackground source={catalog.heroImage ? { uri: catalog.heroImage } : undefined} style={styles.hero} imageStyle={styles.heroImage} resizeMode="cover">
+      <ImageBackground source={CAMPUS_BG} style={styles.hero} imageStyle={styles.heroImage} resizeMode="cover">
         <View style={styles.heroOverlay}>
           <Text style={styles.heroHello}>Hi {firstName} 👋</Text>
           <Text style={styles.heroTitle}>
