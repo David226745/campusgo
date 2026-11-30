@@ -32,7 +32,10 @@ export function OrderBoardProvider({ children }) {
   const enabled = !!user && BOARD_ROLES.includes(role);
   const team = user?.duty?.team;
   const userId = user?.id;
-  const boardKey = enabled ? `${userId}:${role}:${team || ''}` : null; // whose board is loaded
+  // whose board is loaded; a courier's delivery area is part of it, so changing the area
+  // reloads the board (the server only sends ready orders of the area)
+  const areaKey = role === 'courier' ? (user?.duty?.zones || []).join(',') : '';
+  const boardKey = enabled ? `${userId}:${role}:${team || ''}:${areaKey}` : null;
   const player = useAudioPlayer(chime);
   const [board, setBoard] = useState({ key: null, orders: [] });
   const [error, setError] = useState(null);

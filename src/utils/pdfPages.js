@@ -14,11 +14,10 @@ export function pdfPageCount(text) {
 
 const MAX_READ_BYTES = 30 * 1024 * 1024;
 
-/** Reads a chosen PDF file and returns its page count (0 if unknown). Linked to PrintingScreen. */
-export async function countPdfPages(uri) {
+/** Page count of a PDF from its bytes (0 if unknown). PrintingScreen reads the file with readLocalFile. */
+export function countPdfPages(buffer) {
   try {
-    const buffer = await (await fetch(uri)).arrayBuffer();
-    if (buffer.byteLength > MAX_READ_BYTES) return 0;
+    if (!buffer || buffer.byteLength > MAX_READ_BYTES) return 0;
     const bytes = new Uint8Array(buffer);
     let text = '';
     for (let i = 0; i < bytes.length; i += 0x8000) {

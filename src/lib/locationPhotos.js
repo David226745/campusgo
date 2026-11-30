@@ -1,6 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { errorMessage, supabase } from './supabase';
+import { readLocalFile } from './readLocalFile';
 
 // Photo of the delivery place for "Other location" orders, in the private bucket
 // "location-photos" (see supabase/migrations/20261127_other_location.sql).
@@ -30,8 +31,8 @@ export async function uploadLocationPhoto(userId, asset) {
   try {
     const type = asset.mimeType || 'image/jpeg';
     const ext = type.split('/')[1] === 'png' ? 'png' : type.split('/')[1] === 'webp' ? 'webp' : 'jpg';
-    // web: the File object; phone: the photo's bytes
-    const body = asset.file || (await (await fetch(asset.uri)).arrayBuffer());
+    // web: the File object; phone: the photo's bytes (read with expo-file-system)
+    const body = await readLocalFile(asset);
     const path = `${userId}/${Date.now()}.${ext}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: type, upsert: false });
     if (error) return { error: `The photo could not be sent. ${errorMessage(error)}` };

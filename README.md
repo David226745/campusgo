@@ -30,7 +30,7 @@ Demo accounts:
 - Store teams: `cafeteria@ua.edu.lb` / `cafe1234` (Cafeteria + Coffee Corner), `bookstore@ua.edu.lb` / `books1234`, `printing@ua.edu.lb` / `print1234`
 - Courier: `courier@ua.edu.lb` / `courier1234`
 
-## Opening hours and the "Always Open Test Shop"
+## Opening hours and open modes
 
 Each store has an **open mode** (admin → Stores → Edit → Schedule):
 
@@ -42,7 +42,7 @@ Each store has an **open mode** (admin → Stores → Edit → Schedule):
 
 One rule decides: `isStoreOpen(store, now)` in `src/utils/time.js` for the screens, and the same rule in SQL (`public.is_store_open`) on the server, which refuses an order for a closed store (the stock and the wallet are left untouched).
 
-To try ordering outside campus hours, use the **Always Open Test Shop** (3 test products), or set any store to *Always open* for a while.
+To try ordering outside campus hours, set a store to *Always open* for a while (Admin → Stores → Edit), then back to *Opening hours*.
 
 ## Structure
 
@@ -151,7 +151,7 @@ Store teams see only their stores' orders; couriers see only ready orders that n
 
 **Notifications** (`src/lib/notify.js`, `expo-notifications`): the phone shows a notification when the status of the student's order changes, when a store team gets a new order or a courier gets a ready order, and when the admin receives a password request. These are local notifications, shown **only while the app is open and on screen**: nothing is shown when the app is in the background, closed, or the phone is locked or off. On the web, the browser's notifications are used while the tab is visible (after the user allows them).
 
-**Courier delivery area** (`supabase/migrations/20261126_courier_zones_and_reset_result.sql`): a courier chooses the buildings they deliver to (Profile tab → My delivery area, saved in `staff_assignments.delivery_zones`; empty = every building). They still see every ready order, but the sound and the notification only come for orders going to their buildings.
+**Courier delivery area** (`supabase/migrations/20261126_courier_zones_and_reset_result.sql`): a courier chooses the buildings they deliver to (Profile tab → My delivery area, saved in `staff_assignments.delivery_zones`; empty = every building). They only see, get notified for, and can accept the ready orders going to their buildings: the database rule that lets couriers read orders and `courier_update_order` both use `in_my_delivery_area()` (`supabase/migrations/20261130_courier_area_orders.sql`). Their own deliveries stay visible whatever the building.
 
 **Forgot password** (`supabase/migrations/20261124_password_reset.sql`): the account is identified by its e-mail + student/staff ID + phone. Students set a new password right away; store teams and couriers send a request that an admin approves or rejects (Admin → Settings → Password resets, with a badge on the Settings tab). The phone that sent the request remembers it, and the Login and Sign-up pages show the admin's answer (waiting / approved / rejected, checked every 15 s with `password_request_result`). Every reset is logged in `password_resets` (admins only), including the new password in plain text, as asked for the demo; never do that with real users.
 

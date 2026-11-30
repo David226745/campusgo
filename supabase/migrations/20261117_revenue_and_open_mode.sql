@@ -6,7 +6,6 @@
 --      -> new orders for a closed store are now refused by the server
 --   4. orders.service_type   saved when the order is placed, so past revenue never changes
 --   5. admin_revenue_day() / admin_revenue_month()   admin-only, grouped in SQL
---   6. "Always Open Test Shop" for testing orders at any hour
 --
 -- Run once in the Supabase dashboard: SQL Editor → New query → paste this file → Run.
 -- It can be run again safely.
@@ -206,18 +205,3 @@ revoke all on function public.admin_revenue_day(date) from public, anon;
 revoke all on function public.admin_revenue_month(date) from public, anon;
 grant execute on function public.admin_revenue_day(date) to authenticated;
 grant execute on function public.admin_revenue_month(date) to authenticated;
-
--- ---------------------------------------------------------------------------
--- 6. A store that is always open, for testing orders at any hour
--- ---------------------------------------------------------------------------
-insert into public.stores (id, name, category, description, icon, color, cover, prep_time, open_days, open, close, sort_order, service_type, open_mode)
-values ('test-shop', 'Always Open Test Shop', 'Test', 'For testing orders at any hour. Always open.', 'flask', '#7C3AED', '', 5,
-        '{0,1,2,3,4,5,6}', '00:00', '23:59', 99, 'other', 'always_open')
-on conflict (id) do update set open_mode = 'always_open', service_type = 'other';
-
-insert into public.products (id, store_id, category, name, emoji, image, price, stock, description, options) values
-  ('test-snack', 'test-shop', 'Test items', 'Test Snack', '🍫', '', 2.5, 50, 'A test item.', '[]'::jsonb),
-  ('test-drink', 'test-shop', 'Test items', 'Test Drink', '🧃', '', 1.5, 50, 'A test item with a size option.',
-   '[{"name":"Size","multiple":false,"choices":[{"label":"Small","price":0},{"label":"Large","price":0.5}]}]'::jsonb),
-  ('test-pen', 'test-shop', 'Test items', 'Test Pen', '🖊️', '', 1, 50, 'A test item.', '[]'::jsonb)
-on conflict (id) do nothing;

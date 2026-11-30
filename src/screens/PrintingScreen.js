@@ -9,6 +9,7 @@ import { useApp } from '../context/AppContext';
 import { isStoreOpen } from '../utils/time';
 import { money } from '../utils/helpers';
 import { countPdfPages } from '../utils/pdfPages';
+import { readLocalFile } from '../lib/readLocalFile';
 import { uploadPrintFile } from '../lib/printFiles';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
@@ -92,7 +93,13 @@ export default function PrintingScreen({ navigation }) {
     if (isImage) setPages('1');
     if (isPdf) {
       setReading(true);
-      const n = await countPdfPages(asset.uri);
+      let n = 0;
+      try {
+        const data = await readLocalFile(asset); // web: File object, phone: bytes
+        n = countPdfPages(data instanceof ArrayBuffer ? data : await data.arrayBuffer());
+      } catch {
+        n = 0; // unknown: the student types the number of pages
+      }
       setReading(false);
       if (n > 0) {
         setDetectedPages(n);

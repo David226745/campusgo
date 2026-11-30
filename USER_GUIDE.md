@@ -173,9 +173,7 @@ The tracking screen opens right after you place an order. You can also open it f
 
 Opening hours use campus time (Beirut), so in the evening or on Sunday most stores show **Closed** and cannot take orders.
 
-To present at any time:
-- order from the **Always Open Test Shop** (it is always open), or
-- sign in as admin → **Stores** → **Edit** a store → **Schedule** → **Open mode: Always open**. Set it back to **Opening hours** afterwards.
+To present at any time, sign in as admin → **Stores** → **Edit** a store → **Schedule** → **Open mode: Always open**. Set it back to **Opening hours** afterwards.
 
 ---
 
