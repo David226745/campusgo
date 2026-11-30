@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, TouchableHighlight, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableHighlight, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { roleOf, useAuth } from '../../context/AuthContext';
 import { useCatalog } from '../../context/CatalogContext';
@@ -19,13 +19,22 @@ export default function AdminStaffScreen({ navigation }) {
   const showDialog = useDialog();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { user, users, deleteUser } = useAuth();
+  const { user, users, deleteUser, refreshUsers } = useAuth();
   const { teams } = useCatalog();
-  const { orders } = useOrderBoard();
+  const { orders, refresh: refreshOrders } = useOrderBoard();
   const [tab, setTab] = useState('accounts'); // 'accounts' | 'couriers'
   const [roleFilter, setRoleFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const couriers = users.filter((u) => roleOf(u) === 'courier');
+
+  // Pull-to-refresh: accounts + order counts for courier cards.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([refreshUsers().catch(() => {}), refreshOrders().catch(() => {})]);
+    setRefreshing(false);
+  };
+  const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />;
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -72,6 +81,7 @@ export default function AdminStaffScreen({ navigation }) {
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 32 }}
         data={couriers}
         keyExtractor={(u) => u.email}
+        refreshControl={refreshControl}
         ListHeaderComponent={
           <View>
             {tabs}
@@ -123,6 +133,7 @@ export default function AdminStaffScreen({ navigation }) {
       data={accounts}
       keyExtractor={(u) => u.email}
       keyboardShouldPersistTaps="handled"
+      refreshControl={refreshControl}
       ListHeaderComponent={
         <View>
           {tabs}

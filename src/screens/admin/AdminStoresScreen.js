@@ -1,5 +1,5 @@
-import React, { useLayoutEffect } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useLayoutEffect, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PROTECTED_STORES, useCatalog } from '../../context/CatalogContext';
 import { useStyles, useTheme } from '../../context/ThemeContext';
@@ -12,8 +12,17 @@ import { radius, shadow, spacing } from '../../theme';
 // Lists campus stores; + → AdminStoreForm, card actions → products / edit / delete.
 export default function AdminStoresScreen({ navigation }) {
   const showDialog = useDialog();
+  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { stores, products, deleteStore } = useCatalog();
+  const { stores, products, deleteStore, refresh } = useCatalog();
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Pull-to-refresh: stores/products from CatalogContext.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerRight: () => <HeaderButton onPress={() => navigation.navigate('AdminStoreForm')} /> });
@@ -69,6 +78,7 @@ export default function AdminStoresScreen({ navigation }) {
       data={stores}
       keyExtractor={(s) => s.id}
       renderItem={renderStore}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListHeaderComponent={<Text style={styles.hint}>Tap + to add a store. Manage each store&apos;s products from its card.</Text>}
       ListEmptyComponent={<EmptyState icon="storefront-outline" title="No stores" message="Add the first campus store." />}
     />

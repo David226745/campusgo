@@ -1,6 +1,6 @@
 import AppearanceToggle from '../components/AppearanceToggle';
 import React, { useState } from 'react';
-import { FlatList, StyleSheet, Text, TouchableHighlight, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableHighlight, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCatalog } from '../context/CatalogContext';
 import { useAuth } from '../context/AuthContext';
@@ -20,14 +20,29 @@ export default function ProfileScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
-  const { user, logout } = useAuth();
-  const { wallet, whish, locations, addLocation, removeLocation, orders } = useApp();
+  const { user, logout, reloadProfile } = useAuth();
+  const { wallet, whish, locations, addLocation, removeLocation, orders, reloadWallet, reloadWhish, reloadLocations, reloadOrders } = useApp();
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('');
   const [buildingId, setBuildingId] = useState(null);
   const [room, setRoom] = useState('');
   const [errors, setErrors] = useState({});
+  const [refreshing, setRefreshing] = useState(false);
   const keyboardHeight = useKeyboardHeight(); // room to scroll the location form above the keyboard
+
+  // Pull-to-refresh: profile, wallet, Whish, locations, order stats.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      Promise.resolve(reloadProfile()).catch(() => {}),
+      reloadWallet().catch(() => {}),
+      reloadWhish().catch(() => {}),
+      reloadLocations().catch(() => {}),
+      reloadOrders().catch(() => {}),
+      catalog.refresh(),
+    ]);
+    setRefreshing(false);
+  };
 
   const initials = user.fullName
     .split(' ')
@@ -148,6 +163,7 @@ export default function ProfileScreen({ navigation }) {
       keyExtractor={(l) => l.id}
       ListHeaderComponent={header}
       keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListEmptyComponent={!adding ? <Text style={styles.small}>No saved locations yet. Add your usual classroom or lab.</Text> : null}
       renderItem={({ item }) => (
         <View style={styles.loc}>

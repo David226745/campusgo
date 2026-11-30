@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePasswordResets } from '../../context/PasswordResetsContext';
 import { useDialog } from '../../context/DialogContext';
@@ -13,10 +13,18 @@ export default function AdminPasswordResetsScreen() {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const showDialog = useDialog();
-  const { resets, decide } = usePasswordResets();
+  const { resets, decide, reload } = usePasswordResets();
   const [busy, setBusy] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const pending = resets.filter((r) => r.status === 'pending');
   const history = resets.filter((r) => r.status !== 'pending');
+
+  // Pull-to-refresh: pending + history from PasswordResetsContext.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await reload().catch(() => {});
+    setRefreshing(false);
+  };
 
   const onDecide = (r, approve) =>
     showDialog(
@@ -81,6 +89,7 @@ export default function AdminPasswordResetsScreen() {
       data={history}
       keyExtractor={(r) => String(r.id)}
       renderItem={({ item }) => <Row r={item} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListHeaderComponent={
         <View>
           <SectionTitle>Waiting for approval</SectionTitle>

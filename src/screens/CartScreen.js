@@ -1,5 +1,5 @@
-import React from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cartStockProblems, qtyInCart, stockOf, useCatalog } from '../context/CatalogContext';
 import { useApp } from '../context/AppContext';
@@ -16,27 +16,36 @@ export default function CartScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const catalog = useCatalog();
-  const { cart, cartSubtotal, updateQty, removeItem, clearCart } = useApp();
+  const { cart, cartSubtotal, updateQty, removeItem, clearCart, reloadCart } = useApp();
   const store = catalog.getStore(cart.storeId);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Pull-to-refresh: cart lines + catalog stock for qty limits.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([reloadCart().catch(() => {}), catalog.refresh()]);
+    setRefreshing(false);
+  };
+  const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />;
 
   if (!cart.items.length) {
     return (
-      <View style={styles.screen}>
+      <ScrollView style={styles.screen} contentContainerStyle={{ flexGrow: 1 }} refreshControl={refreshControl}>
         <EmptyState icon="bag-handle-outline" title="Your cart is empty" message="Browse the campus stores and add something tasty.">
           <AppButton title="Browse stores" icon="storefront-outline" onPress={() => navigation.navigate('HomeTab', { screen: 'Home' })} />
         </EmptyState>
-      </View>
+      </ScrollView>
     );
   }
 
   // The store may have been removed by the admin after the items were added
   if (!store) {
     return (
-      <View style={styles.screen}>
+      <ScrollView style={styles.screen} contentContainerStyle={{ flexGrow: 1 }} refreshControl={refreshControl}>
         <EmptyState icon="storefront-outline" title="Store not available" message="The store of the items in your cart no longer exists.">
           <AppButton title="Empty cart" onPress={clearCart} />
         </EmptyState>
-      </View>
+      </ScrollView>
     );
   }
 
@@ -102,6 +111,7 @@ export default function CartScreen({ navigation }) {
         keyExtractor={(i) => i.key}
         renderItem={renderItem}
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 24 }}
+        refreshControl={refreshControl}
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={[styles.storeIcon, { backgroundColor: store.color }]}>

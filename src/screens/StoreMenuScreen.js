@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { FlatList, ImageBackground, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, ImageBackground, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { stockOf, useCatalog } from '../context/CatalogContext';
 import CartButton from '../components/CartButton';
@@ -18,6 +18,14 @@ export default function StoreMenuScreen({ route, navigation }) {
   const store = catalog.getStore(route.params.storeId);
   const [category, setCategory] = useState('All');
   const [quickViewId, setQuickViewId] = useState(null); // product shown in the quick view
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Pull-to-refresh: menu, stock, and open hours from CatalogContext.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await catalog.refresh();
+    setRefreshing(false);
+  };
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: store?.name || '', headerRight: () => <CartButton /> });
@@ -114,6 +122,7 @@ export default function StoreMenuScreen({ route, navigation }) {
         keyExtractor={(s) => s.title}
         renderItem={renderSection}
         ListHeaderComponent={header}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
         ListEmptyComponent={
           store.id === 'printing' ? (
             <EmptyState icon="print-outline" title="Use Print a document" message="Order prints from the button above — they are delivered to your classroom." />

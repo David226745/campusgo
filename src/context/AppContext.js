@@ -405,7 +405,12 @@ export function AppProvider({ children }) {
       topUpFromWhish,
       addLocation,
       removeLocation,
+      // Pull-to-refresh helpers (Orders, Wallet, Cart, Profile, Whish, tracking)
       reloadOrders: loadOrders,
+      reloadWallet: loadWallet,
+      reloadCart: loadCart,
+      reloadWhish: loadWhish,
+      reloadLocations: loadLocations,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cart, orders, wallet, locations, whish, loaded, catalog]
