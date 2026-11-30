@@ -350,9 +350,9 @@ await test('every store has an open mode and a service type', async () => {
   const svc = Object.fromEntries(rows.map((r) => [r.id, r.service_type]));
   assert(svc.cafeteria === 'cafeteria' && svc.coffee === 'cafeteria' && svc.printing === 'printing', JSON.stringify(svc));
 });
-await test('the "Always Open Test Shop" exists and is always open', async () => {
-  const s = await ok(guest.from('stores').select('open_mode').eq('id', 'test-shop').single());
-  assert(s.open_mode === 'always_open', s.open_mode);
+await test('the old "Always Open Test Shop" was removed', async () => {
+  assert((await ok(guest.from('stores').select('id').eq('id', 'test-shop'))).length === 0, 'test shop still there');
+  assert((await ok(guest.from('products').select('id').eq('store_id', 'test-shop'))).length === 0, 'test products still there');
 });
 await test('an unknown open mode is refused', () => refused(admin.from('stores').update({ open_mode: 'sometimes' }).eq('id', TEST_STORE), 'check'));
 await test('a student cannot change the open mode', async () => {
@@ -898,6 +898,37 @@ await test('a courier chooses the buildings they deliver to', async () => {
 await test('a student or a store team cannot choose a delivery area', async () => {
   await refused(a.rpc('set_my_delivery_zones', { p_zones: ['A'] }), 'Only a courier');
   await refused(team.rpc('set_my_delivery_zones', { p_zones: ['A'] }), 'Only a courier');
+});
+await test('a courier only sees and accepts ready orders of his delivery area', async () => {
+  // two ready orders: one to Building A, one to Building C
+  await ok(admin.from('products').update({ stock: 30 }).eq('id', cheap.id));
+  const ready = async (building, room) => {
+    const o = await ok(a.rpc('place_order', { p_store_id: TEST_STORE, p_items: [line(cheap, 3)], p_building: building, p_room: room, p_slot: '15:45–16:00', p_payment: 'cash' }));
+    await ok(team.rpc('store_update_order', { p_order_id: o.id, p_action: 'approve' }));
+    await ok(team.rpc('store_update_order', { p_order_id: o.id, p_action: 'ready' }));
+    return o.id;
+  };
+  const inA = await ready('Building A', 'A1.1');
+  const inC = await ready('Building C', 'C1.1');
+  const c = client();
+  await signIn(c, courierX.email, `newcourier${run}3`);
+  const visible = async () => (await ok(c.from('orders').select('id').in('id', [inA, inC]))).map((o) => o.id);
+
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: ['A'] }));
+  const seen = await visible();
+  assert(seen.includes(inA) && !seen.includes(inC), `area A sees: ${seen}`);
+  await refused(c.rpc('courier_update_order', { p_order_id: inC, p_action: 'accept' }), 'outside your delivery area');
+
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: [] })); // every building again
+  const all = await visible();
+  assert(all.includes(inA) && all.includes(inC), `no area sees: ${all}`);
+
+  // accepted in his area: still visible after changing the area (it is his delivery now)
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: ['A'] }));
+  await ok(c.rpc('courier_update_order', { p_order_id: inA, p_action: 'accept' }));
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: ['D'] }));
+  assert((await visible()).includes(inA), 'own delivery hidden');
+  await ok(c.rpc('set_my_delivery_zones', { p_zones: [] }));
 });
 await test('admin passwords cannot be reset this way', async () => {
   const me = await ok(admin.from('profiles').select('email, student_id, phone').eq('email', ADMIN.email).single());

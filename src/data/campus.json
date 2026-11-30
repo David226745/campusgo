@@ -76,7 +76,7 @@
       "id": "printing",
       "name": "Printing Office",
       "category": "Printing",
-      "description": "Print your documents and get them delivered to class.",
+      "description": "Print, scan, laminate and bind your documents.",
       "icon": "print",
       "color": "#4A5BC4",
       "cover": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop",
@@ -94,31 +94,6 @@
       "team": null,
       "service_type": "printing",
       "open_mode": "auto"
-    },
-    {
-      "id": "test-shop",
-      "name": "Always Open Test Shop",
-      "category": "Test",
-      "description": "For testing orders at any hour. Always open.",
-      "icon": "flask",
-      "color": "#7C3AED",
-      "cover": "",
-      "prep_time": 5,
-      "open_days": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "open": "00:00",
-      "close": "23:59",
-      "sort_order": 99,
-      "team": null,
-      "service_type": "other",
-      "open_mode": "always_open"
     }
   ],
   "products": [
@@ -583,6 +558,18 @@
       "options": []
     },
     {
+      "id": "p29",
+      "store_id": "printing",
+      "category": "Services",
+      "name": "Scan to PDF (10 pages)",
+      "emoji": "📠",
+      "image": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=800&q=70&auto=format&fit=crop",
+      "price": 1,
+      "stock": 12,
+      "description": "We scan your papers and email you the PDF.",
+      "options": []
+    },
+    {
       "id": "p3",
       "store_id": "cafeteria",
       "category": "Sandwiches",
@@ -592,6 +579,30 @@
       "price": 3.5,
       "stock": 19,
       "description": "Tuna, corn, lettuce and light mayo.",
+      "options": []
+    },
+    {
+      "id": "p30",
+      "store_id": "printing",
+      "category": "Services",
+      "name": "A4 Lamination",
+      "emoji": "🪪",
+      "image": "",
+      "price": 1,
+      "stock": 19,
+      "description": "Lamination of one A4 sheet.",
+      "options": []
+    },
+    {
+      "id": "p31",
+      "store_id": "printing",
+      "category": "Supplies",
+      "name": "Clear Plastic Folder",
+      "emoji": "📁",
+      "image": "",
+      "price": 0.5,
+      "stock": 5,
+      "description": "A4 plastic sleeve folder.",
       "options": []
     },
     {
@@ -691,57 +702,6 @@
       "stock": 0,
       "description": "Salted potato chips, 45g.",
       "options": []
-    },
-    {
-      "id": "test-drink",
-      "store_id": "test-shop",
-      "category": "Test items",
-      "name": "Test Drink",
-      "emoji": "🧃",
-      "image": "",
-      "price": 1.5,
-      "stock": 44,
-      "description": "A test item with a size option.",
-      "options": [
-        {
-          "name": "Size",
-          "choices": [
-            {
-              "label": "Small",
-              "price": 0
-            },
-            {
-              "label": "Large",
-              "price": 0.5
-            }
-          ],
-          "multiple": false
-        }
-      ]
-    },
-    {
-      "id": "test-pen",
-      "store_id": "test-shop",
-      "category": "Test items",
-      "name": "Test Pen",
-      "emoji": "🖊️",
-      "image": "",
-      "price": 1,
-      "stock": 46,
-      "description": "A test item.",
-      "options": []
-    },
-    {
-      "id": "test-snack",
-      "store_id": "test-shop",
-      "category": "Test items",
-      "name": "Test Snack",
-      "emoji": "🍫",
-      "image": "",
-      "price": 2.5,
-      "stock": 50,
-      "description": "A test item.",
-      "options": []
     }
   ],
   "buildings": [
@@ -749,49 +709,64 @@
       "id": "A",
       "name": "Building A",
       "description": "Admission building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
     },
     {
       "id": "B",
       "name": "Building B",
       "description": "Nursing building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
     },
     {
       "id": "C",
       "name": "Building C",
       "description": "Engineering building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
     },
     {
       "id": "D",
       "name": "Building D",
       "description": "Engineering building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
     },
     {
       "id": "G",
       "name": "Building G",
       "description": "Business building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
     },
     {
       "id": "GF",
       "name": "Green Field",
       "description": "Outdoor area – meet the courier on the field",
-      "has_rooms": false
+      "has_rooms": false,
+      "needs_description": false
     },
     {
       "id": "H",
       "name": "Building H",
       "description": "Sports Science building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
     },
     {
       "id": "K",
       "name": "Building K",
       "description": "Main building",
-      "has_rooms": true
+      "has_rooms": true,
+      "needs_description": false
+    },
+    {
+      "id": "X",
+      "name": "Other location",
+      "description": "Not in the list? Describe where you are and add a photo",
+      "has_rooms": false,
+      "needs_description": true
     }
   ],
   "delivery_slots": [

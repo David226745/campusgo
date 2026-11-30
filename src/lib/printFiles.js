@@ -1,5 +1,6 @@
 import { Linking, Platform } from 'react-native';
 import { errorMessage, supabase } from './supabase';
+import { readLocalFile } from './readLocalFile';
 
 // Files to print, kept in the private Supabase Storage bucket "print-files"
 // (see supabase/migrations/20261119_print_files.sql).
@@ -20,8 +21,8 @@ export function safeFileName(name = 'document') {
 // Uploads a document-picker file to the print-files bucket; used by PrintingScreen. Returns { path } or { error }.
 export async function uploadPrintFile(userId, file) {
   try {
-    // web: the File object itself; phone: the file's bytes, read from its local address
-    const body = file.file || (await (await fetch(file.uri)).arrayBuffer());
+    // web: the File object itself; phone: the file's bytes (read with expo-file-system)
+    const body = await readLocalFile(file);
     const path = `${userId}/${Date.now()}-${safeFileName(file.name)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
       contentType: file.mimeType || 'application/octet-stream',

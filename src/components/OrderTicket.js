@@ -6,7 +6,7 @@ import { useDialog } from '../context/DialogContext';
 import { useStyles, useTheme } from '../context/ThemeContext';
 import { AppButton, Badge, statusTone } from './UI';
 import OpenFileButton from './OpenFileButton';
-import { openLocationPhoto } from '../lib/locationPhotos';
+import LocationPhoto from './LocationPhoto';
 import { formatDate } from '../utils/time';
 import { money, placeLabel } from '../utils/helpers';
 import { statusShort } from '../utils/orderStatus';
@@ -63,7 +63,7 @@ export default function OrderTicket({ order, actions = [], note }) {
         <Line icon="location" text={placeLabel(order.building, order.room)} bold />
         {/* "Other location": where the student is, and the photo of the place */}
         {order.locationNote ? <Text style={styles.locationNote}>“{order.locationNote}”</Text> : null}
-        <OpenFileButton path={order.locationPhoto} label="View photo of the place" icon="image-outline" opener={openLocationPhoto} />
+        <LocationPhoto path={order.locationPhoto} label="Photo of the place" />
         <Line icon="time" text={`Delivery ${order.slot}`} />
         <Line icon="person" text={order.customerName || 'Customer'} phone={order.customerPhone} />
         <Line icon="card" text={`${money(order.total)} · ${order.payment === 'wallet' ? 'Paid with wallet' : order.payment === 'whish' ? 'Paid with Whish' : 'Cash on delivery'}`} />

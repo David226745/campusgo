@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { AppButton, Card, Photo, Row } from '../components/UI';
 import OpenFileButton from '../components/OpenFileButton';
-import { openLocationPhoto } from '../lib/locationPhotos';
+import LocationPhoto from '../components/LocationPhoto';
 import { formatDate, formatTime } from '../utils/time';
 import { money, PAYMENT_LABELS, placeLabel } from '../utils/helpers';
 import { ORDER_STEPS, statusLabel, stepHint } from '../utils/orderStatus';
@@ -114,7 +114,7 @@ export default function OrderTrackingScreen({ route }) {
         <Card style={{ marginTop: spacing.md }}>
           <Text style={styles.cardTitle}>Where you are</Text>
           {order.locationNote ? <Text style={styles.comment}>“{order.locationNote}”</Text> : null}
-          <OpenFileButton path={order.locationPhoto} label="View my photo" icon="image-outline" opener={openLocationPhoto} />
+          <LocationPhoto path={order.locationPhoto} label="My photo" />
         </Card>
       ) : null}
 

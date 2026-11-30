@@ -99,10 +99,10 @@ export default function StaffProfileScreen() {
           <SectionTitle>My delivery area</SectionTitle>
           <Text style={styles.hint}>
             {zones.length
-              ? `You get a notification only for ready orders going to: ${zones
+              ? `You only see (and get notified for) ready orders going to: ${zones
                   .map((id) => buildings.find((b) => b.id === id)?.name || id)
                   .join(', ')}.`
-              : 'You get a notification for ready orders going to every building. Tap the buildings you deliver to.'}
+              : 'You see ready orders for every building. Tap the buildings you deliver to, to see only those.'}
           </Text>
           <View style={styles.chips}>
             <Chip label="All buildings" icon="globe-outline" selected={!zones.length} onPress={allZones} />
