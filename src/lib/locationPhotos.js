@@ -32,7 +32,9 @@ export async function uploadLocationPhoto(userId, asset) {
     const type = asset.mimeType || 'image/jpeg';
     const ext = type.split('/')[1] === 'png' ? 'png' : type.split('/')[1] === 'webp' ? 'webp' : 'jpg';
     // web: the File object; phone: the photo's bytes (read with expo-file-system)
-    const body = await readLocalFile(asset);
+    let body = await readLocalFile(asset);
+    // same as for print files: make sure a browser File carries the image type
+    if (typeof Blob !== 'undefined' && body instanceof Blob && body.type !== type) body = new Blob([body], { type });
     const path = `${userId}/${Date.now()}.${ext}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: type, upsert: false });
     if (error) return { error: `The photo could not be sent. ${errorMessage(error)}` };
