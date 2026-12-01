@@ -22,10 +22,14 @@ export function safeFileName(name = 'document') {
 export async function uploadPrintFile(userId, file) {
   try {
     // web: the File object itself; phone: the file's bytes (read with expo-file-system)
-    const body = await readLocalFile(file);
+    const type = printMimeType(file);
+    let body = await readLocalFile(file);
+    // a browser File keeps its own type (sometimes empty) whatever contentType says:
+    // give it the right type, or the server refuses it as "not printable"
+    if (typeof Blob !== 'undefined' && body instanceof Blob && body.type !== type) body = new Blob([body], { type });
     const path = `${userId}/${Date.now()}-${safeFileName(file.name)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
-      contentType: file.mimeType || 'application/octet-stream',
+      contentType: type,
       upsert: false,
     });
     if (error) return { error: uploadError(error) };
@@ -35,11 +39,33 @@ export async function uploadPrintFile(userId, file) {
   }
 }
 
+// Type of the file for the server (which only accepts printable types). Some phones give no
+// type, or a generic one, for a picked file: then it is found from the file extension.
+const TYPES_BY_EXTENSION = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  heic: 'image/heic',
+};
+export function printMimeType(file) {
+  const given = (file.mimeType || '').toLowerCase();
+  if (given && given !== 'application/octet-stream' && Object.values(TYPES_BY_EXTENSION).includes(given)) return given;
+  const ext = String(file.name || '').split('.').pop().toLowerCase();
+  return TYPES_BY_EXTENSION[ext] || given || 'application/octet-stream';
+}
+
 function uploadError(e) {
   const text = errorMessage(e) || '';
   if (/mime|type.*not supported/i.test(text)) return 'This type of file cannot be printed. Choose a PDF, Word, PowerPoint or image file.';
   if (/size|too large|exceed/i.test(text)) return 'This file is too big. The maximum is 25 MB.';
-  return `The file could not be uploaded. ${text}`;
+  return `The file could not be uploaded. ${text}`.trim();
 }
 
 // Opens a print file via a 10-min private signed URL; used by OpenFileButton on order tickets. Returns error message or null.
